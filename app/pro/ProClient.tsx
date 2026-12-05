@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { startSubscriptionCheckout } from "@/lib/razorpay-checkout";
 
+function planLabel(interval: "monthly" | "annual" | null): string {
+  if (interval === "annual") return "Annual plan";
+  if (interval === "monthly") return "Monthly plan";
+  return "Pro plan";
+}
+
 const PRO_BENEFITS = [
   "Unlimited entries",
   "Voice + AI input",
@@ -259,7 +265,7 @@ function ProState({
               ✓ You&apos;re on Pro
             </p>
             <p className="text-2xl font-bold text-white leading-tight">
-              {interval === "annual" ? "Annual" : "Monthly"} plan
+              {planLabel(interval)}
             </p>
             <p className="text-sm text-white/60 mt-2">
               Renews on {fmtDate(planExpiresAt)}
@@ -341,7 +347,7 @@ function CancellingState({
           ⚠ Subscription cancelled
         </p>
         <p className="text-2xl font-bold text-white leading-tight">
-          {interval === "annual" ? "Annual" : "Monthly"} plan
+          {planLabel(interval)}
         </p>
         <p className="text-sm text-white/60 mt-2">
           Pro access ends on {fmtDate(planExpiresAt)}

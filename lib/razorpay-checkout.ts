@@ -94,7 +94,8 @@ export async function startSubscriptionCheckout(opts: {
       throw new Error("You're already on Pro");
     }
     if (res.status === 401) {
-      window.location.href = "/tracker/login?next=/pro";
+      // Always return to the payment screen (/pro), even when started from /pricing.
+      window.location.href = `/tracker/login?next=${encodeURIComponent("/pro")}`;
       return;
     }
     throw new Error(j.message ?? "Failed to start checkout");

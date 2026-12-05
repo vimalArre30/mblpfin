@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { track } from "@/lib/analytics/track";
+import { safeNextPath } from "@/lib/auth-redirect";
 
 type OtpStep = "phone" | "otp";
 type PhoneStatus = "idle" | "sending" | "sent" | "verifying";
@@ -128,7 +129,19 @@ export default function LoginPage() {
           }
           track(alreadyCounted ? "login" : "sign_up", { method: "phone_otp" });
         }
-        router.push(isOnboarded ? "/tracker/dashboard" : "/tracker/onboarding");
+        // Honour ?next= (e.g. /pro when checkout bounced an anonymous user here).
+        const next = safeNextPath(
+          new URLSearchParams(window.location.search).get("next")
+        );
+        if (isOnboarded) {
+          router.push(next ?? "/tracker/dashboard");
+        } else {
+          router.push(
+            next
+              ? `/tracker/onboarding?next=${encodeURIComponent(next)}`
+              : "/tracker/onboarding"
+          );
+        }
         router.refresh();
       }
     } catch (err: unknown) {
