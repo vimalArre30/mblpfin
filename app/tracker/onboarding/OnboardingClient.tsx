@@ -10,10 +10,12 @@ export default function OnboardingClient({
   userPhone,
   initialName,
   initialUsername,
+  nextPath = "/tracker/dashboard",
 }: {
   userPhone: string;
   initialName: string;
   initialUsername: string;
+  nextPath?: string;
 }) {
   const router = useRouter();
 
@@ -85,7 +87,7 @@ export default function OnboardingClient({
     }
 
     track("onboarding_complete", { has_username: username.trim().length > 0 });
-    router.push("/tracker/dashboard");
+    router.push(nextPath);
     router.refresh();
   }
 
