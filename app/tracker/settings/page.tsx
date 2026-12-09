@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserPlan } from "@/lib/tracker/plan";
 import SettingsClient from "./SettingsClient";
 import ProfileSection from "./ProfileSection";
+import WhatsAppSection from "./WhatsAppSection";
 
 export const metadata = {
   title: "Settings — MBL PFin",
@@ -44,6 +45,8 @@ export default async function SettingsPage() {
         initialName={profile?.name ?? ""}
         initialUsername={profile?.username ?? ""}
       />
+
+      <WhatsAppSection />
 
       <SettingsClient
         initialCategories={categories ?? []}
