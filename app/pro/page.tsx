@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { getUserPlan, deriveProState, isProActive } from "@/lib/tracker/plan";
 import { BRAND } from "@/lib/constants";
+import { fetchSubscription, classifyPlanId } from "@/lib/razorpay";
 import {
   webApplicationSchema,
   breadcrumbSchema,
@@ -66,11 +67,16 @@ export default async function ProPage({
     planExpiresAt = profile?.plan_expires_at ?? null;
     discountApplied = !!profile?.discount_applied;
     entryCount = profile?.entry_count ?? 0;
-    if (profile && isProActive(profile)) {
-      // Best-effort: peek at subscription_id prefix or just check plan amount via a separate fetch
-      // For UI purposes, infer from plan_expires_at delta; defer real source-of-truth to webhook events
-      // Default to 'annual' since that's the BEST_VALUE plan most users pick
-      interval = "annual";
+    if (profile && isProActive(profile) && profile.subscription_id) {
+      // Source of truth: the Razorpay plan behind the user's subscription.
+      // If the lookup fails, leave interval null so the UI shows a neutral
+      // "Pro plan" instead of guessing wrong.
+      try {
+        const sub = await fetchSubscription(profile.subscription_id);
+        interval = classifyPlanId(sub.plan_id).interval;
+      } catch (e) {
+        console.error("[pro] could not resolve plan interval:", e);
+      }
     }
   }
 

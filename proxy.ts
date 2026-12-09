@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getUserPlan, isOnboarded } from "@/lib/tracker/plan";
+import { safeNextPath } from "@/lib/auth-redirect";
 
 /**
  * Next.js 16 edge proxy (replaces middleware.ts) for all /tracker/* routes.
@@ -51,8 +52,10 @@ export async function proxy(request: NextRequest) {
 
   // 2. Authenticated + on login page → send to dashboard
   if (user && isLoginPage) {
+    const next = safeNextPath(request.nextUrl.searchParams.get("next"));
     const url = request.nextUrl.clone();
-    url.pathname = "/tracker/dashboard";
+    url.search = "";
+    url.pathname = next ?? "/tracker/dashboard";
     return NextResponse.redirect(url);
   }
 
