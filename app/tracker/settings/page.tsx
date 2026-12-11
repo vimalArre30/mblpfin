@@ -4,6 +4,7 @@ import { getUserPlan, isProActive } from "@/lib/tracker/plan";
 import SettingsClient from "./SettingsClient";
 import ProfileSection from "./ProfileSection";
 import ExportSection from "@/components/tracker/ExportSection";
+import WhatsAppSection from "./WhatsAppSection";
 
 export const metadata = {
   title: "Settings — MBL PFin",
@@ -54,6 +55,8 @@ export default async function SettingsPage() {
         isPro={!!profile && isProActive(profile)}
         wallets={wallets ?? []}
       />
+
+      <WhatsAppSection />
 
       <SettingsClient
         initialCategories={categories ?? []}
