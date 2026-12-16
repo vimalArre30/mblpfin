@@ -4,6 +4,9 @@ import { handleInbound } from "@/lib/whatsapp/handle";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+// Both Supabase databases are in AWS ap-northeast-1 (Tokyo). Each message makes a dozen or so
+// queries, so run the function next to them: from the default US region each one cost ~150 ms.
+export const preferredRegion = "hnd1";
 
 /** Meta webhook handshake. */
 export async function GET(req: NextRequest) {
