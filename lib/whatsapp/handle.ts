@@ -20,7 +20,7 @@ export const IDLE_EXPIRY_MS = 7 * 24 * 3600 * 1000;
 
 export type Deps = {
   db: SupabaseClient;
-  send: (to: string, body: string) => Promise<void>;
+  send: (to: string, body: string, replyTo?: string) => Promise<void>;
   sendButtons: typeof sendButtons;
   otp: Otp;
   download: typeof downloadMedia;
@@ -45,9 +45,9 @@ async function setOutcome(d: Deps, id: string, outcome: string, extra: Record<st
 }
 
 /** Never throws: a failed reply must not make Meta retry and double-process. */
-async function reply(d: Deps, to: string, body: string) {
+async function reply(d: Deps, to: string, body: string, replyTo?: string) {
   try {
-    await d.send(to, body);
+    await d.send(to, body, replyTo);
   } catch (e) {
     console.error("[whatsapp] send failed:", (e as Error).message);
   }
@@ -106,6 +106,9 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     return;
   }
 
+  // Every answer quotes what it answers: the user's message, or the card whose button was tapped.
+  // A replayed held message has no real id to quote.
+  const quote = ev.kind === "button" ? ev.context_id : ev.message_id.includes(":held") ? undefined : ev.message_id;
   try {
     const to = ev.from_e164;
     const text = ev.kind === "text" ? (ev.text ?? "").trim() : "";
@@ -121,14 +124,14 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
       await d.db.from("whatsapp_links").delete().eq("user_id", link.user_id);
       await setOutcome(d, ev.message_id, "verification_expired");
       const kept = await hold(d, ev);
-      await reply(d, to, kept ? `${R.verificationExpired}\n${R.held}` : R.verificationExpired);
+      await reply(d, to, kept ? `${R.verificationExpired}\n${R.held}` : R.verificationExpired, quote);
       return;
     }
     if (!link) {
       const kept = await hold(d, ev);
       const r = await handleVerification(d, to, text);
       await setOutcome(d, ev.message_id, r.outcome, r.userId ? { user_id: r.userId } : {});
-      await reply(d, to, kept ? `${r.text}\n${R.held}` : r.text);
+      await reply(d, to, kept ? `${r.text}\n${R.held}` : r.text, quote);
       if (r.outcome === "linked") await replayHeld(d, ev);
       return;
     }
@@ -139,7 +142,7 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     if (text.toLowerCase() === "stop") {
       await d.db.from("whatsapp_links").delete().eq("user_id", userId);
       await setOutcome(d, ev.message_id, "stopped", { kind: "keyword" });
-      await reply(d, to, R.stopped);
+      await reply(d, to, R.stopped, quote);
       return;
     }
 
@@ -149,14 +152,14 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     if (ev.kind === "button") {
       const r = await handleButton(d.db, userId, ev.button_id ?? "", today, d.now());
       await setOutcome(d, ev.message_id, r.outcome);
-      if (r.buttons) await d.sendButtons(to, r.text, r.buttons);
-      else await reply(d, to, r.text);
+      if (r.buttons) await d.sendButtons(to, r.text, r.buttons, quote);
+      else await reply(d, to, r.text, quote);
       return;
     }
 
     if (ev.kind === "unsupported") {
       await setOutcome(d, ev.message_id, "unsupported");
-      await reply(d, to, R.unsupported);
+      await reply(d, to, R.unsupported, quote);
       return;
     }
 
@@ -168,14 +171,14 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     ]);
     if ((c10 ?? 0) > RATE_10_MIN || (c24 ?? 0) > RATE_24_H) {
       await setOutcome(d, ev.message_id, "rate_limited");
-      await reply(d, to, R.rateLimited);
+      await reply(d, to, R.rateLimited, quote);
       return;
     }
 
     // greeting: say what the bot does instead of "couldn't find an amount"
     if (ev.kind === "text" && GREETING.test(text)) {
       await setOutcome(d, ev.message_id, "greeting");
-      await reply(d, to, R.greeting);
+      await reply(d, to, R.greeting, quote);
       return;
     }
 
@@ -188,14 +191,14 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
       seconds = t.seconds;
       if (t.seconds > MAX_VOICE_SECONDS) {
         await setOutcome(d, ev.message_id, "too_long");
-        await reply(d, to, R.tooLong);
+        await reply(d, to, R.tooLong, quote);
         return;
       }
       transcript = t.text.trim();
     }
     if (!transcript) {
       await setOutcome(d, ev.message_id, "no_amount");
-      await reply(d, to, R.noAmount);
+      await reply(d, to, R.noAmount, quote);
       return;
     }
 
@@ -208,12 +211,12 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     const entries = await d.parse(transcript, ctx);
     if (entries.length === 0) {
       await setOutcome(d, ev.message_id, "no_amount");
-      await reply(d, to, R.noAmount);
+      await reply(d, to, R.noAmount, quote);
       return;
     }
     if (entries.length > MAX_ENTRIES) {
       await setOutcome(d, ev.message_id, "too_many");
-      await reply(d, to, R.tooMany);
+      await reply(d, to, R.tooMany, quote);
       return;
     }
 
@@ -266,7 +269,7 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     const name = (id: string | null, list: { id: string; name: string }[]) => list.find((x) => x.id === id)?.name ?? null;
     for (const [i, e] of entries.entries()) {
       const id = drafts?.find((x) => x.position === i + 1)?.id;
-      const line = entryLine(
+      const line = (entries.length > 1 ? `*Entry ${i + 1} of ${entries.length}*\n` : "") + entryLine(
         {
           position: i + 1,
           entry_type: e.entry_type,
@@ -285,7 +288,7 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
         { id: `del:${id}`, title: "Delete" },
       ];
       try {
-        await d.sendButtons(to, question ? `${line}\n${question.ask}` : line, buttons);
+        await d.sendButtons(to, question ? `${line}\n\n${question.ask}` : line, buttons, quote);
       } catch (err) {
         console.error("[whatsapp] send failed:", (err as Error).message);
       }
@@ -294,6 +297,6 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     // Never log transcript or message text — id and error message only.
     console.error(`[whatsapp] handler error message_id=${ev.message_id}:`, (e as Error).message);
     await setOutcome(d, ev.message_id, "error").catch(() => {});
-    await reply(d, ev.from_e164, R.serverError);
+    await reply(d, ev.from_e164, R.serverError, quote);
   }
 }

@@ -23,6 +23,8 @@ export type InboundEvent = {
   text?: string;
   button_id?: string;
   media_id?: string;
+  /** For a button tap: the id of the message that held the button. */
+  context_id?: string;
   timestamp?: number;
 };
 
@@ -40,7 +42,12 @@ export function parseMeta(body: unknown): InboundEvent[] {
       for (const m of messages as Record<string, any>[]) {
         const from = typeof m.from === "string" ? fromMeta(m.from) : null;
         if (!m.id || !from) continue;
-        const base = { message_id: String(m.id), from_e164: from, timestamp: Number(m.timestamp) || undefined };
+        const base = {
+          message_id: String(m.id),
+          from_e164: from,
+          timestamp: Number(m.timestamp) || undefined,
+          context_id: typeof m.context?.id === "string" ? m.context.id : undefined,
+        };
         if (m.type === "text" && typeof m.text?.body === "string") {
           out.push({ ...base, kind: "text", text: m.text.body });
         } else if (m.type === "interactive" && (m.interactive?.button_reply?.id || m.interactive?.list_reply?.id)) {
@@ -71,14 +78,17 @@ function token(): string {
 export const DISPLAY_NAME_RETRIES = 2;
 export const RETRY_DELAY_MS = 600;
 
-async function send(toE164: string, message: Record<string, unknown>): Promise<void> {
+/** `replyTo` quotes that message, so each answer shows under the message it answers. */
+async function send(toE164: string, message: Record<string, unknown>, replyTo?: string): Promise<void> {
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!phoneId) throw new Error("WHATSAPP_PHONE_NUMBER_ID not set");
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`${GRAPH}/${phoneId}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", to: toE164.replace(/\D/g, ""), ...message }),
+      body: JSON.stringify({ messaging_product: "whatsapp", to: toE164.replace(/\D/g, ""), ...message,
+        ...(replyTo ? { context: { message_id: replyTo } } : {}),
+      }),
     });
     if (res.ok) return;
     const { error } = await res.json().catch(() => ({ error: undefined }));
@@ -90,8 +100,8 @@ async function send(toE164: string, message: Record<string, unknown>): Promise<v
   }
 }
 
-export async function sendText(toE164: string, body: string): Promise<void> {
-  await send(toE164, { type: "text", text: { body } });
+export async function sendText(toE164: string, body: string, replyTo?: string): Promise<void> {
+  await send(toE164, { type: "text", text: { body } }, replyTo);
 }
 
 export type Button = { id: string; title: string };
@@ -100,7 +110,7 @@ export type Button = { id: string; title: string };
  * Up to 3 options are shown as reply buttons; more open as a radio-button list (max 10).
  * Both are free inside the 24h window.
  */
-export async function sendButtons(toE164: string, body: string, buttons: Button[]): Promise<void> {
+export async function sendButtons(toE164: string, body: string, buttons: Button[], replyTo?: string): Promise<void> {
   const interactive =
     buttons.length <= 3
       ? {
@@ -113,7 +123,7 @@ export async function sendButtons(toE164: string, body: string, buttons: Button[
           body: { text: body },
           action: { button: "Choose wallet", sections: [{ rows: buttons.map((b) => ({ id: b.id, title: b.title.slice(0, 24) })) }] },
         };
-  await send(toE164, { type: "interactive", interactive });
+  await send(toE164, { type: "interactive", interactive }, replyTo);
 }
 
 /** Two calls: media id -> url, then url -> bytes. Held in memory only. */

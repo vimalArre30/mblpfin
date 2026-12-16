@@ -70,6 +70,15 @@ describe("send retry on #131037", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  it("quotes the message it answers", async () => {
+    const f = vi.fn().mockResolvedValue(ok());
+    vi.stubGlobal("fetch", f);
+    await sendText("+919999999999", "hi", "wamid.ABC");
+    expect(JSON.parse(f.mock.calls[0][1].body).context).toEqual({ message_id: "wamid.ABC" });
+    await sendText("+919999999999", "hi");
+    expect(JSON.parse(f.mock.calls[1][1].body).context).toBeUndefined();
+  });
+
   it("gives up after the retries and reports the error", async () => {
     const f = vi.fn().mockImplementation(async () => fail(131037));
     vi.stubGlobal("fetch", f);
