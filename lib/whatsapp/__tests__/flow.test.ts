@@ -56,27 +56,29 @@ function fakeDb() {
 
 const SENDER = "+919000000001";
 
-function setup() {
+function setup(count = 1) {
   const { t, db } = fakeDb();
   t.wallets = [{ id: "w1", user_id: "u1", name: "Cash" }];
   t.user_profiles = [{ user_id: "u1", plan: "free", plan_expires_at: null, entry_count: 0 }];
   const texts: string[] = [];
-  const cards: { body: string; ids: string[] }[] = [];
+  const cards: { body: string; ids: string[]; replyTo?: string }[] = [];
+  const quotes: (string | undefined)[] = [];
+  const reads: string[] = [];
   let clock = new Date("2026-12-07T06:00:00Z");
   const d: Deps = {
     db,
-    send: async (_to, body) => void texts.push(body),
-    sendButtons: async (_to, body, buttons) => void cards.push({ body, ids: buttons.map((b) => b.id) }),
+    send: async (_to, body, replyTo) => void (texts.push(body), quotes.push(replyTo)),
+    markRead: async (id) => void reads.push(id),
+    sendButtons: async (_to, body, buttons, replyTo) => void cards.push({ body, ids: buttons.map((b) => b.id), replyTo }),
     otp: { send: async () => {}, verify: async (_p, code) => (code === "123456" ? "u1" : null) },
     download: async () => ({ buffer: Buffer.from(""), mime: "audio/ogg" }),
     transcribe: async () => ({ text: "paid 200 chai", seconds: 3 }),
-    parse: async () => [
-      {
-        entry_type: "expense", amount: 200, description: "chai", wallet_id: null, to_wallet_id: null,
+    parse: async () =>
+      Array.from({ length: count }, (_, i) => ({
+        entry_type: "expense", amount: 200 + i * 100, description: i ? "auto" : "chai", wallet_id: null, to_wallet_id: null,
         category_id: null, date: "2026-12-07", parsed: {},
         confidence: { amount: 1, wallet: 0, category: 0, date: 1 },
-      } as any,
-    ],
+      } as any)),
     now: () => clock,
   };
   let n = 0;
@@ -85,7 +87,7 @@ function setup() {
   const text = (body: string) => say({ text: body });
   const verify = async () => { await text("98765 43210"); await text("123456"); };
   const days = (x: number) => (clock = new Date(clock.getTime() + x * 86_400_000));
-  return { t, texts, cards, say, text, verify, days, last: () => texts.at(-1)! };
+  return { t, texts, cards, quotes, reads, say, text, verify, days, last: () => texts.at(-1)! };
 }
 
 describe("WhatsApp flow", () => {
@@ -111,6 +113,54 @@ describe("WhatsApp flow", () => {
     expect(s.cards).toHaveLength(1);
     expect(s.t.whatsapp_held_messages).toHaveLength(0);
     expect(s.t.transactions ?? []).toHaveLength(0);
+  });
+
+  it("greets a verified user instead of saying no amount was found", async () => {
+    const s = setup();
+    await s.verify();
+    for (const g of ["Hi", "hello!", "  Hey  ", "help"]) {
+      await s.text(g);
+      expect(s.last()).toContain("You're connected");
+    }
+    expect(s.cards).toHaveLength(0);
+    expect(s.t.inbox_entries ?? []).toHaveLength(0);
+    await s.text("Chai 50");
+    expect(s.cards).toHaveLength(1);
+  });
+
+  it("shows each entry as Amount / Wallet / Description, quoting the message it came from", async () => {
+    const s = setup();
+    await s.verify();
+    await s.say({ message_id: "wamid.USER1", kind: "text", text: "paid 200 chai" });
+    expect(s.cards[0].body).toBe("Amount: ₹200\nWallet: Cash\nDescription: chai");
+    expect(s.cards[0].replyTo).toBe("wamid.USER1");
+    expect(s.cards[0].body).not.toContain("Nothing was saved");
+    await s.say({ message_id: "wamid.TAP", kind: "button", button_id: s.cards[0].ids[0], context_id: "wamid.CARD" });
+    expect(s.last()).toContain("Added");
+    expect(s.quotes.at(-1)).toBe("wamid.CARD");
+  });
+
+  it("makes one quoted card per entry when a voice note has several", async () => {
+    const s = setup(3);
+    await s.verify();
+    await s.say({ message_id: "wamid.VOICE", kind: "audio", media_id: "a1" });
+    expect(s.cards).toHaveLength(3);
+    expect(s.cards.map((c) => c.replyTo)).toEqual(["wamid.VOICE", "wamid.VOICE", "wamid.VOICE"]);
+    expect(s.cards[0].body).toContain("Entry 1 of 3");
+    expect(s.cards[2].body).toContain("Entry 3 of 3");
+    expect(s.cards[2].body).toContain("Amount: ₹400");
+    for (const c of s.cards) await s.say({ kind: "button", button_id: c.ids[0] });
+    expect(s.t.transactions).toHaveLength(3);
+  });
+
+  it("marks a real message read, but not a replayed held one", async () => {
+    const s = setup();
+    await s.say({ message_id: "wamid.A", kind: "text", text: "98765 43210" });
+    expect(s.reads).toEqual(["wamid.A"]);
+    await s.say({ message_id: "wamid.B", kind: "audio", media_id: "a1" });
+    await s.text("98765 43210");
+    await s.text("123456");
+    expect(s.reads.some((r) => r.includes(":held"))).toBe(false);
   });
 
   it("limits OTP requests", async () => {
