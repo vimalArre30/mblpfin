@@ -23,6 +23,7 @@ export const R = {
   otpDead: "That OTP is no longer valid. Type your account's phone number to get a new one.",
   otpLimit: "Too many OTP requests. Try again in an hour.",
   linked: "✅ *Verified.* Send a voice note or a text with what you spent or received. I'll show each entry here with *Add* and *Delete* buttons.\n\nReply *stop* to disconnect.",
+  greeting: "Hi 👋 You're connected. Send a voice note or text with what you spent or received, e.g. \"Chai 50\" or \"paid 1200 plumber from cash\". I'll show each entry here with *Add* and *Delete* buttons.\n\nReply *stop* to disconnect.",
   stopped: `Disconnected. Your entries are untouched. To reconnect, ${ASK_NUMBER}`,
   added: (line: string) => `✅ *Added* · ${line}`,
   deleted: (line: string) => `🗑 *Deleted* · ${line}. Nothing was saved.`,

@@ -113,6 +113,19 @@ describe("WhatsApp flow", () => {
     expect(s.t.transactions ?? []).toHaveLength(0);
   });
 
+  it("greets a verified user instead of saying no amount was found", async () => {
+    const s = setup();
+    await s.verify();
+    for (const g of ["Hi", "hello!", "  Hey  ", "help"]) {
+      await s.text(g);
+      expect(s.last()).toContain("You're connected");
+    }
+    expect(s.cards).toHaveLength(0);
+    expect(s.t.inbox_entries ?? []).toHaveLength(0);
+    await s.text("Chai 50");
+    expect(s.cards).toHaveLength(1);
+  });
+
   it("limits OTP requests", async () => {
     const s = setup();
     for (let i = 0; i < 4; i++) await s.text("98765 43210");

@@ -13,6 +13,8 @@ export const RATE_10_MIN = 20;
 export const RATE_24_H = 200;
 const HELD_TTL_MS = 3600 * 1000;
 const DRAFT_TTL_MS = 7 * 24 * 3600 * 1000;
+/** A bare greeting or help request from a verified user is not an entry. */
+const GREETING = /^(h+i+|he+y+|hello+|hola|namaste|good\s+(morning|afternoon|evening)|help|start|menu|\?)[\s!.]*$/i;
 /** Verification lapses after this long without a message from the user. */
 export const IDLE_EXPIRY_MS = 7 * 24 * 3600 * 1000;
 
@@ -167,6 +169,13 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
     if ((c10 ?? 0) > RATE_10_MIN || (c24 ?? 0) > RATE_24_H) {
       await setOutcome(d, ev.message_id, "rate_limited");
       await reply(d, to, R.rateLimited);
+      return;
+    }
+
+    // greeting: say what the bot does instead of "couldn't find an amount"
+    if (ev.kind === "text" && GREETING.test(text)) {
+      await setOutcome(d, ev.message_id, "greeting");
+      await reply(d, to, R.greeting);
       return;
     }
 
