@@ -104,6 +104,29 @@ export async function sendText(toE164: string, body: string, replyTo?: string): 
   await send(toE164, { type: "text", text: { body } }, replyTo);
 }
 
+/**
+ * Blue ticks on the user's message plus the "typing…" indicator, which WhatsApp shows until the
+ * next reply or about 25 seconds. Best effort, one attempt: it must never delay or break a reply.
+ */
+export async function markReadAndType(messageId: string): Promise<void> {
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!phoneId) return;
+  try {
+    await fetch(`${GRAPH}/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: messageId,
+        typing_indicator: { type: "text" },
+      }),
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export type Button = { id: string; title: string };
 
 /**

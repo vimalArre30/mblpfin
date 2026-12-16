@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseMeta, sendText, verifySignature } from "../meta";
+import { markReadAndType, parseMeta, sendText, verifySignature } from "../meta";
 
 const secret = "test-app-secret";
 const sign = (body: string, s = secret) => "sha256=" + createHmac("sha256", s).update(body).digest("hex");
@@ -77,6 +77,15 @@ describe("send retry on #131037", () => {
     expect(JSON.parse(f.mock.calls[0][1].body).context).toEqual({ message_id: "wamid.ABC" });
     await sendText("+919999999999", "hi");
     expect(JSON.parse(f.mock.calls[1][1].body).context).toBeUndefined();
+  });
+
+  it("marks read with a typing indicator and never throws", async () => {
+    const f = vi.fn().mockResolvedValue(ok());
+    vi.stubGlobal("fetch", f);
+    await markReadAndType("wamid.X");
+    expect(JSON.parse(f.mock.calls[0][1].body)).toMatchObject({ status: "read", message_id: "wamid.X", typing_indicator: { type: "text" } });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    await expect(markReadAndType("wamid.X")).resolves.toBeUndefined();
   });
 
   it("gives up after the retries and reports the error", async () => {

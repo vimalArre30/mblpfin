@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseEntries, isLow, todayIST, type ParsedEntry, type ParseContext } from "@/lib/ai/parse-entries";
-import { downloadMedia, sendButtons, sendText, type InboundEvent } from "./meta";
+import { downloadMedia, markReadAndType, sendButtons, sendText, type InboundEvent } from "./meta";
 import { transcribe } from "./transcribe";
 import { handleVerification, supabaseOtp, type Otp } from "./verify";
 import { handleButton, walletQuestion } from "./actions";
@@ -22,6 +22,7 @@ export type Deps = {
   db: SupabaseClient;
   send: (to: string, body: string, replyTo?: string) => Promise<void>;
   sendButtons: typeof sendButtons;
+  markRead: (messageId: string) => Promise<void>;
   otp: Otp;
   download: typeof downloadMedia;
   transcribe: typeof transcribe;
@@ -33,6 +34,7 @@ export const defaultDeps = (): Deps => ({
   db: createAdminClient(),
   send: sendText,
   sendButtons,
+  markRead: markReadAndType,
   otp: supabaseOtp,
   download: downloadMedia,
   transcribe,
@@ -109,6 +111,8 @@ export async function handleInbound(ev: InboundEvent, d: Deps = defaultDeps()): 
   // Every answer quotes what it answers: the user's message, or the card whose button was tapped.
   // A replayed held message has no real id to quote.
   const quote = ev.kind === "button" ? ev.context_id : ev.message_id.includes(":held") ? undefined : ev.message_id;
+  // Blue ticks and "typing…" while we work. Not awaited as a blocker: errors are swallowed.
+  if (quote?.startsWith("wamid.") || ev.kind === "button") await d.markRead(ev.message_id).catch(() => {});
   try {
     const to = ev.from_e164;
     const text = ev.kind === "text" ? (ev.text ?? "").trim() : "";

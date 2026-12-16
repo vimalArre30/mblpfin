@@ -63,10 +63,12 @@ function setup(count = 1) {
   const texts: string[] = [];
   const cards: { body: string; ids: string[]; replyTo?: string }[] = [];
   const quotes: (string | undefined)[] = [];
+  const reads: string[] = [];
   let clock = new Date("2026-12-07T06:00:00Z");
   const d: Deps = {
     db,
     send: async (_to, body, replyTo) => void (texts.push(body), quotes.push(replyTo)),
+    markRead: async (id) => void reads.push(id),
     sendButtons: async (_to, body, buttons, replyTo) => void cards.push({ body, ids: buttons.map((b) => b.id), replyTo }),
     otp: { send: async () => {}, verify: async (_p, code) => (code === "123456" ? "u1" : null) },
     download: async () => ({ buffer: Buffer.from(""), mime: "audio/ogg" }),
@@ -85,7 +87,7 @@ function setup(count = 1) {
   const text = (body: string) => say({ text: body });
   const verify = async () => { await text("98765 43210"); await text("123456"); };
   const days = (x: number) => (clock = new Date(clock.getTime() + x * 86_400_000));
-  return { t, texts, cards, quotes, say, text, verify, days, last: () => texts.at(-1)! };
+  return { t, texts, cards, quotes, reads, say, text, verify, days, last: () => texts.at(-1)! };
 }
 
 describe("WhatsApp flow", () => {
@@ -149,6 +151,16 @@ describe("WhatsApp flow", () => {
     expect(s.cards[2].body).toContain("Amount: ₹400");
     for (const c of s.cards) await s.say({ kind: "button", button_id: c.ids[0] });
     expect(s.t.transactions).toHaveLength(3);
+  });
+
+  it("marks a real message read, but not a replayed held one", async () => {
+    const s = setup();
+    await s.say({ message_id: "wamid.A", kind: "text", text: "98765 43210" });
+    expect(s.reads).toEqual(["wamid.A"]);
+    await s.say({ message_id: "wamid.B", kind: "audio", media_id: "a1" });
+    await s.text("98765 43210");
+    await s.text("123456");
+    expect(s.reads.some((r) => r.includes(":held"))).toBe(false);
   });
 
   it("limits OTP requests", async () => {
