@@ -18,6 +18,7 @@ const SKELETON = "<div class=\"app\" id=\"app\">\n      <header class=\"top\">\n
 
 export default function TrackerApp() {
   const host = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
 
@@ -40,7 +41,8 @@ export default function TrackerApp() {
     (async () => {
       try {
         const [cfg, mod] = await Promise.all([loadCfg(supabase), import("./engine.js")]);
-        if (dead || !host.current) return;
+        if (dead || !host.current || !shell.current) return;
+        if (!shell.current.firstChild) shell.current.innerHTML = SKELETON;
         const av = host.current.querySelector(".top .av");
         if (av) av.textContent = (cfg.profile.name || cfg.profile.user || "•").trim().charAt(0).toUpperCase();
         const api = makeApi(supabase, reload, () => undefined);
@@ -65,7 +67,9 @@ export default function TrackerApp() {
 
   return (
     <div className={`mbl ${bricolage.variable} ${kalam.variable}`} ref={host} aria-busy={state === "loading"}>
-      <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: SKELETON }} />
+      {/* The shell is inserted once, outside React, so a re-render can never replace it
+          (that dropped the engine's listeners and the profile initial). */}
+      <div style={{ display: "contents" }} ref={shell} />
       {state !== "ready" && (
         <div className="boot" role="status">
           {state === "loading" ? <p>Opening your ledger…</p> : <p>{message}</p>}
