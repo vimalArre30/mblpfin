@@ -54,6 +54,10 @@ const GROUP_RULES: [string, RegExp][] = [
   ["Personal", /groom|salon|hair|cloth|apparel|health|medical|doctor|pharma|medicine|gym|fitness|hobb|run|entertain|movie|subscription|book|learn|course|shopping|personal/i],
   ["Work and business", /office|work|business|vendor|client|software|tool|paperwork/i],
 ];
+const GROUP_ICON: Record<string, string> = {
+  Food: "🍽️", Transport: "🚗", Travel: "✈️", Home: "🏠", Family: "👪", Personal: "🧍", "Loans and EMIs": "🏦",
+  "Farm or Projects": "🚜", Investments: "📈", "Work and business": "💼", "Taxes and duties": "🧾", Income: "💰", Other: "•",
+};
 export function categoryGroup(name: string, type: string): string {
   if (type === "income") return "Income";
   for (const [g, re] of GROUP_RULES) if (re.test(name)) return g;
@@ -106,7 +110,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     supabase.rpc("wallet_balances"),
     all(() => supabase.from("accounts").select("*").is("archived_at", null).order("sort").order("created_at")),
     supabase.rpc("account_wallet_balances"),
-    all(() => supabase.from("categories").select("id, name, icon, type").order("name")),
+    all(() => supabase.from("categories").select("id, name, icon, type, user_id").order("name")),
     all(() => supabase.from("labels").select("id, name").order("name")),
     all(() =>
       supabase
@@ -155,7 +159,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     const person = w.kind === "person";
     let c: string = w.color && !usedColours.has(w.color) ? w.color : PALETTE[i % PALETTE.length];
     usedColours.add(c);
-    const g = person ? (b >= 0 ? "lent" : "owe") : GROUP_IN[w.wallet_group ?? ""] ?? "other";
+    const g = person ? (b >= 0 ? "lent" : "owe") : GROUP_IN[w.wallet_group ?? ""] ?? "everyday";
     if (!person) {
       const home = accId(w.main_account_id);
       const cfg: Row = { home: home ?? undefined, upi: accId(w.upi_account_id) ?? undefined, cash: accId(w.cash_account_id) ?? undefined, split: {} };
@@ -178,11 +182,18 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
 
   // categories → groups
   const groups = new Map<string, [string, string][]>();
+  // The same name can exist twice: a global default (user_id null) and the
+  // user's own copy. Keep one per name, the user's own if there is one.
+  const byName = new Map<string, Row>();
   for (const c of categories as Row[]) {
+    const prev = byName.get(c.name);
+    if (!prev || (!prev.user_id && c.user_id) || (!prev.icon && c.icon && !!prev.user_id === !!c.user_id)) byName.set(c.name, c);
+  }
+  for (const c of byName.values()) {
     m.catByName.set(c.name, c);
     const g = categoryGroup(c.name, c.type);
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g)!.push([c.name, c.icon || "•"]);
+    groups.get(g)!.push([c.name, c.icon || GROUP_ICON[g] || "•"]);
   }
   const cats = GROUP_ORDER.filter((g) => groups.has(g)).map((g) => [g, groups.get(g)!] as [string, [string, string][]]);
   const catName = new Map((categories as Row[]).map((c) => [c.id, c.name]));
@@ -268,7 +279,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     const id = "r" + (i + 1);
     m.rec.set(id, r.id);
     const cat = r.categories?.name ?? catName.get(r.category_id) ?? "";
-    const icon = (categories as Row[]).find((c) => c.name === cat)?.icon ?? "🔁";
+    const icon = m.catByName.get(cat)?.icon || "🔁";
     return {
       id, sid: r.id, e: icon, desc: r.description || cat || "Recurring entry", amt: Number(r.amount),
       wal: m.wal.get(r.wallet_id) ?? "", day: r.day_of_month, when: ordinal(r.day_of_month) + " of every month",
@@ -437,7 +448,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       });
     },
 
-    async saveWallet(w: { id: string | null; name: string; g: string; e: string; opening: number; acc: { home: string | null; upi: string | null; cash: string | null } }) {
+    async saveWallet(w: { id: string | null; name: string; g: string; e: string; opening: number; acc: { home: string | null; upi: string | null; cash: string | null }; person?: boolean }) {
       let uuid = w.id ? W(w.id) : null;
       if (!uuid) {
         const { data: { user } } = await supabase.auth.getUser();
@@ -455,6 +466,10 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       } else {
         const { error } = await supabase.from("wallets").update({ name: w.name, emoji: w.e }).eq("id", uuid);
         if (error) throw error;
+      }
+      if (w.person) {
+        await call(`/api/tracker/wallets/${uuid}`, "PATCH", { kind: "person", wallet_group: null, main_account_id: null, upi_account_id: null, cash_account_id: null });
+        return;
       }
       await call(`/api/tracker/wallets/${uuid}`, "PATCH", {
         wallet_group: GROUP_OUT[w.g] || null,

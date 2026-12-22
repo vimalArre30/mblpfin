@@ -41,7 +41,7 @@ export default function TrackerApp() {
       try {
         const [cfg, mod] = await Promise.all([loadCfg(supabase), import("./engine.js")]);
         if (dead || !host.current) return;
-        const av = host.current.querySelector("#avatar");
+        const av = host.current.querySelector(".top .av");
         if (av) av.textContent = (cfg.profile.name || cfg.profile.user || "•").trim().charAt(0).toUpperCase();
         const api = makeApi(supabase, reload, () => undefined);
         engine = mod.mountTracker(cfg, api) as Engine;
