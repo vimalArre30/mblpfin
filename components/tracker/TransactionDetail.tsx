@@ -98,9 +98,12 @@ export default function TransactionDetail({
   // ── Derived display values ───────────────────────────────────────────────
   const isOpeningBalance = tx.is_opening_balance === true;
   const entryType = tx.entry_type ?? (tx.type === "credit" ? "income" : "expense");
-  const isTransfer = entryType === "transfer";
+  const isAdjustment = entryType === "adjustment";
+  const isTransfer = entryType === "transfer" || isAdjustment;
   const isIncome = entryType === "income";
   const isDebitLeg = isTransfer && Number(tx.amount) < 0;
+  const loanAction = tx.loan_action ?? null;
+  const isInternal = tx.is_internal === true;
 
   const absAmount = Math.abs(Number(tx.amount));
   const formattedAmount = absAmount.toLocaleString("en-IN", {
@@ -126,6 +129,15 @@ export default function TransactionDetail({
   if (isOpeningBalance) {
     badgeText = "Opening Balance";
     badgeClass = "bg-green-500/15 text-green-300 border border-green-500/20";
+  } else if (isAdjustment) {
+    badgeText = "Balance adjustment";
+    badgeClass = "bg-amber-500/15 text-amber-300 border border-amber-500/25";
+  } else if (loanAction) {
+    badgeText = ({ lend: "Lent", got_back: "Got back", borrow: "Borrowed", repay: "Repaid" } as Record<string, string>)[loanAction] ?? "Loan";
+    badgeClass = "bg-purple-500/15 text-purple-300 border border-purple-500/25";
+  } else if (isInternal) {
+    badgeText = "Internal move";
+    badgeClass = "bg-white/8 text-white/60 border border-white/15";
   } else if (isTransfer) {
     badgeText = "Transfer";
     badgeClass = "bg-blue-500/15 text-blue-300 border border-blue-500/20";
@@ -153,6 +165,10 @@ export default function TransactionDetail({
 
   const title = isOpeningBalance
     ? "Opening Balance"
+    : isAdjustment
+    ? "Balance adjustment"
+    : loanAction || isInternal
+    ? tx.description
     : isTransfer && isDebitLeg
     ? `Transfer → ${toWallet?.name ?? "another wallet"}`
     : isTransfer

@@ -23,6 +23,9 @@ export type NewEntry = {
   note?: string | null;
   source: "manual" | "voice" | "whatsapp" | "recurring";
   inbox_entry_id?: string | null;
+  /** Migration 011. Omitted = the wallet's main account. */
+  account_id?: string | null;
+  to_account_id?: string | null;
 };
 
 export type CreateResult =
@@ -59,10 +62,14 @@ export async function createEntry(
   const walletIds = [e.wallet_id, ...(e.to_wallet_id ? [e.to_wallet_id] : [])];
   const { data: owned } = await supabase
     .from("wallets")
-    .select("id")
+    .select("id, main_account_id")
     .eq("user_id", userId)
     .in("id", walletIds);
   if ((owned?.length ?? 0) !== new Set(walletIds).size) return { ok: false, error: "wallet_not_found" };
+  const mainOf = (id: string | null | undefined) =>
+    ((owned ?? []) as { id: string; main_account_id: string | null }[]).find((w) => w.id === id)?.main_account_id ?? null;
+  const fromAccount = e.account_id !== undefined ? e.account_id : mainOf(e.wallet_id);
+  const toAccount = e.to_account_id !== undefined ? e.to_account_id : mainOf(e.to_wallet_id);
 
   let profile = await getUserPlan(supabase, userId);
   if (!profile) {
@@ -87,9 +94,9 @@ export async function createEntry(
       .from("transactions")
       .insert([
         { ...common, wallet_id: e.wallet_id, amount: -e.amount, entry_type: "transfer", type: "debit",
-          transfer_id: transferId, to_wallet_id: e.to_wallet_id, description: desc },
+          transfer_id: transferId, to_wallet_id: e.to_wallet_id, description: desc, account_id: fromAccount },
         { ...common, wallet_id: e.to_wallet_id, amount: e.amount, entry_type: "transfer", type: "credit",
-          transfer_id: transferId, to_wallet_id: null, description: desc },
+          transfer_id: transferId, to_wallet_id: null, description: desc, account_id: toAccount },
       ])
       .select("id");
     if (error || !data?.length) {
@@ -112,6 +119,7 @@ export async function createEntry(
       type: e.entry_type === "income" ? "credit" : "debit",
       is_opening_balance: false,
       spending_type: null,
+      account_id: fromAccount,
     })
     .select("id")
     .single();

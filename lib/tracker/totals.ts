@@ -85,6 +85,7 @@ export async function getTotals(
   const income = num(s.income);
   const expense = num(s.expense);
   const transfers = num(s.transfers);
+  const adjustments = num(s.adjustments);
 
   const out: TotalsResponse = {
     income,
@@ -95,7 +96,8 @@ export async function getTotals(
     expense_count: num(s.expense_count),
     entries: num(s.entries),
     net: income - expense,
-    balance: income - expense + transfers,
+    adjustments,
+    balance: income - expense + transfers + adjustments,
   };
 
   if (walletsR) {
@@ -108,6 +110,7 @@ export async function getTotals(
         transfers_out: num(w.transfers_out),
         balance: num(w.balance),
         entries: num(w.entries),
+        adjustments: num(w.adjustments),
       })
     );
   }

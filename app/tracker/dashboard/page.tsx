@@ -46,7 +46,7 @@ export default async function DashboardPage() {
   // Fetch wallets for AddEntryModal + transfer destination lookup
   const { data: wallets } = await supabase
     .from("wallets")
-    .select("id, name, emoji, color, created_at")
+    .select("id, name, emoji, color, created_at, kind, wallet_group, main_account_id, upi_account_id, cash_account_id, amount_unset")
     .order("created_at", { ascending: true });
 
   // All-time stat cards, the 6-month chart and Need/Want come from SQL

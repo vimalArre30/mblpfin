@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
     note?: string | null;
     label_ids?: string[];
     spending_type?: string | null;
+    account_id?: string | null;
   };
 
   try {
@@ -59,6 +60,22 @@ export async function POST(req: NextRequest) {
   }
 
   const { wallet_id, category_id, amount, description, date, entry_type, note, label_ids, spending_type } = body;
+
+  if (entry_type && !["income", "expense"].includes(entry_type)) {
+    return NextResponse.json({ error: "entry_type must be income or expense" }, { status: 400 });
+  }
+
+  // Account (migration 011, items 12-13): as sent, else the wallet's main account.
+  let accountId: string | null = null;
+  if (body.account_id) {
+    if (!UUID_RE.test(body.account_id)) return NextResponse.json({ error: "invalid_account" }, { status: 400 });
+    const { data: acct } = await supabase.from("accounts").select("id").eq("id", body.account_id).eq("user_id", user.id).single();
+    if (!acct) return NextResponse.json({ error: "account_not_found" }, { status: 404 });
+    accountId = acct.id;
+  } else if (wallet_id && body.account_id === undefined) {
+    const { data: w } = await supabase.from("wallets").select("main_account_id").eq("id", wallet_id).eq("user_id", user.id).single();
+    accountId = (w?.main_account_id as string | null) ?? null;
+  }
 
   if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
     return NextResponse.json({ error: "amount is required and must be positive" }, { status: 400 });
@@ -80,6 +97,7 @@ export async function POST(req: NextRequest) {
       type: entry_type === "income" ? "credit" : "debit",
       is_opening_balance: false,
       spending_type: entry_type === 'expense' ? (spending_type ?? null) : null,
+      account_id: accountId,
       ...(noteValue ? { note: noteValue } : {}),
     })
     .select("id")
@@ -118,7 +136,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}(:?\d{
  *   from, to     YYYY-MM-DD
  *   wallet_id    rows of one wallet (each transfer leg lives on its own wallet)
  *   category_id  one category
- *   entry_type   income | expense | transfer
+ *   entry_type   income | expense | transfer | adjustment
  *   opening      include (default) | exclude | only   — opening-balance rows
  * Returns { rows, next_cursor, total }. `total` (rows matching the filters,
  * from the same SQL as the totals) is sent with the first page only.
@@ -139,7 +157,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "invalid_params" }, { status: 400 });
   }
   const entryType = q.get("entry_type");
-  if (entryType && !["income", "expense", "transfer"].includes(entryType)) {
+  if (entryType && !["income", "expense", "transfer", "adjustment"].includes(entryType)) {
     return NextResponse.json({ error: "invalid_params" }, { status: 400 });
   }
   const opening = q.get("opening") ?? "include";

@@ -7,6 +7,7 @@ import { getTotals } from "@/lib/tracker/totals";
 import WalletDetailFAB from "./WalletDetailFAB";
 import WalletDetailFilter from "./WalletDetailFilter";
 import type { Wallet } from "@/components/tracker/CreateWalletModal";
+import PersonPanel from "@/components/tracker/money/PersonPanel";
 
 export default async function WalletDetailPage({
   params,
@@ -25,10 +26,10 @@ export default async function WalletDetailPage({
   const [{ data: wallet }, { data: allWallets }] = await Promise.all([
     supabase
       .from("wallets")
-      .select("id, name, emoji, color")
+      .select("id, name, emoji, color, kind, amount_unset")
       .eq("id", id)
       .single(),
-    supabase.from("wallets").select("id, name, emoji, color, created_at"),
+    supabase.from("wallets").select("id, name, emoji, color, created_at, kind, wallet_group, main_account_id, upi_account_id, cash_account_id, amount_unset"),
   ]);
 
   if (!wallet) notFound();
@@ -73,6 +74,15 @@ export default async function WalletDetailPage({
             {totals.entries.toLocaleString("en-IN")} transaction{totals.entries !== 1 ? "s" : ""}
           </p>
         </div>
+
+        {/* Person, loan or chit (migration 011): net balance and actions */}
+        {wallet.kind === "person" && (
+          <PersonPanel
+            person={{ id: wallet.id, name: wallet.name, amount_unset: wallet.amount_unset ?? false }}
+            balance={netBalance}
+            wallets={(allWallets ?? []) as Wallet[]}
+          />
+        )}
 
         {/* Wallet stats */}
         <div className="grid grid-cols-3 gap-2">
