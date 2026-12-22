@@ -362,3 +362,9 @@
 .mbl .boot{position:absolute;inset:0;display:grid;place-content:center;background:var(--paper);font-family:var(--hand);font-size:22px;color:var(--ink);z-index:100;text-align:center;padding:24px}
 html:has(.mbl),body:has(.mbl){overflow:hidden}
 .mbl a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.mbl a.btn{color:var(--ink)}
+.mbl a.btn.plain{color:var(--ink);background:#fff}
+.mbl h1,.mbl h2,.mbl h3,.mbl h4,.mbl h5{font-family:var(--f)}
+.mbl .wvrow{display:inline-flex;margin:4px 0 18px}
+
+@container app (max-width:760px){.mbl .set nav button[aria-current=true]{background:var(--ink);color:#fff;border-radius:9px}.mbl .wvrow{display:flex;width:100%;margin:4px 0 14px}.mbl .wvrow button{flex:1}}
