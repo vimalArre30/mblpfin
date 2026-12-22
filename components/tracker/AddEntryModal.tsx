@@ -11,10 +11,11 @@ import UpgradeModal from "./UpgradeModal";
 import { todayLocalISO } from "@/lib/tracker/dates";
 import { notifyTrackerChanged } from "@/lib/tracker/changed";
 import { amountBucket, track } from "@/lib/analytics/track";
+import { defaultAccountFor, LOAN_ACTIONS, loanMovesOut, type Account, type LoanAction } from "@/lib/tracker/money";
 
 type Category = { id: string; name: string; icon: string | null; type?: string | null };
 type Label = { id: string; name: string; color: string | null };
-type EntryType = "income" | "expense" | "transfer";
+type EntryType = "income" | "expense" | "transfer" | "loan";
 
 // Minimal shape of what we need from an existing transaction for edit mode
 export type EditableTransaction = {
@@ -32,6 +33,7 @@ export type EditableTransaction = {
   type: string;
   spending_type: string | null;
   transaction_labels: { label_id: string }[] | null;
+  account_id?: string | null;
 };
 
 export default function AddEntryModal({
@@ -40,18 +42,25 @@ export default function AddEntryModal({
   onClose,
   editTx,
   defaultWalletId,
+  defaultLoan,
 }: {
   wallets: Wallet[];
   onCreated: () => void;
   onClose: () => void;
   editTx?: EditableTransaction;
   defaultWalletId?: string;
+  /** Open on the Loans type (migration 011), optionally for one person/loan. */
+  defaultLoan?: { action: LoanAction; personId?: string | null };
 }) {
+  // People, loans and chits are never picked as a wallet; they live on Owed (11).
+  const allWallets = wallets;
+  wallets = wallets.filter((w) => w.kind !== "person");
+  const people = allWallets.filter((w) => w.kind === "person");
   const isEditing = !!editTx;
   const isOpeningBalanceEdit = isEditing && editTx.is_opening_balance === true;
 
   function deriveEntryType(): EntryType {
-    if (!editTx) return "expense";
+    if (!editTx) return defaultLoan ? "loan" : "expense";
     if (isOpeningBalanceEdit) return "expense";
     const et = editTx.entry_type;
     if (et === "income" || et === "expense" || et === "transfer") return et;
@@ -85,6 +94,20 @@ export default function AddEntryModal({
       ? editTx.spending_type
       : null
   );
+
+  // Accounts (migration 011, items 12-17)
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const walletById = (id: string) => wallets.find((w) => w.id === id);
+  const [accountId, setAccountId] = useState<string>(
+    editTx ? editTx.account_id ?? "" : defaultAccountFor(walletById(defaultWalletId ?? wallets[0]?.id ?? "")) ?? ""
+  );
+  const [toAccountId, setToAccountId] = useState<string>(
+    defaultAccountFor(walletById(editTx?.to_wallet_id ?? wallets[1]?.id ?? wallets[0]?.id ?? "")) ?? ""
+  );
+  // Loans (18-26)
+  const [loanAction, setLoanAction] = useState<LoanAction>(defaultLoan?.action ?? "lend");
+  const [personId, setPersonId] = useState<string>(defaultLoan?.personId ?? people[0]?.id ?? "new");
+  const [newPersonName, setNewPersonName] = useState("");
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
@@ -122,12 +145,14 @@ export default function AddEntryModal({
 
   useEffect(() => {
     async function fetchData() {
-      const [{ data: cats }, { data: lbls }] = await Promise.all([
+      const [{ data: cats }, { data: lbls }, { data: accts }] = await Promise.all([
         supabase.from("categories").select("id, name, icon, type").order("name"),
         supabase.from("labels").select("id, name, color").order("name"),
+        supabase.from("accounts").select("id, name, kind, note, sort, archived_at").is("archived_at", null).order("sort").order("created_at"),
       ]);
       if (cats) setCategories(cats);
       if (lbls) setLabels(lbls);
+      if (accts) setAccounts(accts as Account[]);
       setDataLoading(false);
     }
     fetchData();
@@ -230,7 +255,13 @@ export default function AddEntryModal({
 
     if (entryType === "transfer") {
       if (!walletId || !toWalletId) { setError("Select both source and destination wallets."); return; }
-      if (walletId === toWalletId) { setWalletMatchError("From and To wallets must be different."); return; }
+      if (walletId === toWalletId && (!accountId || !toAccountId || accountId === toAccountId)) {
+        setWalletMatchError("Pick a different wallet or account to move money to.");
+        return;
+      }
+    } else if (entryType === "loan") {
+      if (!walletId) { setError("Choose the pot the money leaves or lands in."); return; }
+      if (personId === "new" && !newPersonName.trim()) { setError("Add a name, for example Lakshman or HDFC personal loan."); return; }
     } else if (!isOpeningBalanceEdit && !description.trim()) {
       setError("Description is required.");
       return;
@@ -259,6 +290,8 @@ export default function AddEntryModal({
           wallet_id: walletId,
           to_wallet_id: toWalletId,
           note: noteValue,
+          account_id: accountId || null,
+          is_internal: walletId === toWalletId,
         }).eq("id", editTx.id);
 
         // Update credit leg via transfer_id
@@ -268,6 +301,8 @@ export default function AddEntryModal({
           date,
           wallet_id: toWalletId,
           note: noteValue,
+          account_id: toAccountId || null,
+          is_internal: walletId === toWalletId,
         }).eq("transfer_id", editTx.transfer_id).eq("type", "credit");
 
       } else {
@@ -280,6 +315,7 @@ export default function AddEntryModal({
           category_id: categoryId || null,
           note: noteValue,
           spending_type: entryType === 'expense' ? spendingType : null,
+          account_id: accountId || null,
         }).eq("id", editTx.id);
 
         // Re-assign labels: clear old + insert new
@@ -305,8 +341,10 @@ export default function AddEntryModal({
         body: JSON.stringify({
           fromWalletId: walletId,
           toWalletId,
+          fromAccountId: accountId || null,
+          toAccountId: toAccountId || null,
           amount: parsedAmount,
-          description: description.trim() || "Transfer",
+          description: description.trim() || (walletId === toWalletId ? "Internal move" : "Transfer"),
           date,
           note: note.trim() || null,
         }),
@@ -328,6 +366,38 @@ export default function AddEntryModal({
       return;
     }
 
+    if (entryType === "loan") {
+      const res = await fetch("/api/tracker/loans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: loanAction,
+          ...(personId === "new" ? { new_name: newPersonName.trim() } : { person_id: personId }),
+          pot_id: walletId,
+          account_id: accountId || null,
+          amount: parsedAmount,
+          date,
+          description: description.trim() || undefined,
+          note: note.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(
+          data.error === "name_taken"
+            ? `${newPersonName.trim()} is already on the list. Pick them under "Who or which loan".`
+            : data.error ?? "Couldn't save — please try again."
+        );
+        setLoading(false);
+        return;
+      }
+      track("entry_saved", { entry_type: "loan", wallet_id: walletId, amount_bucket: amountBucket(parsedAmount) });
+      router.refresh();
+      notifyTrackerChanged();
+      onCreated();
+      return;
+    }
+
     const res = await fetch("/api/tracker/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -341,6 +411,7 @@ export default function AddEntryModal({
         note: note.trim() || null,
         label_ids: selectedLabels,
         spending_type: entryType === 'expense' ? spendingType : null,
+        account_id: accountId || null,
       }),
     });
 
@@ -368,6 +439,27 @@ export default function AddEntryModal({
   }
 
   const isTransfer = entryType === "transfer";
+  const isLoan = entryType === "loan";
+  const internalMove = isTransfer && walletId === toWalletId;
+
+  function accountSelect(value: string, onChange: (v: string) => void, label: string) {
+    if (accounts.length === 0) return null;
+    return (
+      <div>
+        <label className="block text-xs font-medium text-white/50 mb-1.5">{label}</label>
+        <select
+          value={value}
+          onChange={(e) => { onChange(e.target.value); setWalletMatchError(""); setError(""); }}
+          className="w-full bg-[#0F1E40] border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition"
+        >
+          <option value="">No account yet</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>{a.kind === "cash" ? "💵" : a.kind === "broker" ? "📈" : "🏦"} {a.name}</option>
+          ))}
+        </select>
+      </div>
+    );
+  }
 
   // Filter categories by the selected entry type.
   // Falls back to showing all if a category's type field is null/missing.
@@ -415,13 +507,15 @@ export default function AddEntryModal({
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-2">Type</label>
                 <div className="flex gap-1 bg-white/8 rounded-xl p-1">
-                  {(["expense", "income", "transfer"] as EntryType[]).map((t) => {
-                    const typeLabels = { expense: "Expense", income: "Income", transfer: "Transfer" };
+                  {(["expense", "income", "transfer", "loan"] as EntryType[]).map((t) => {
+                    const typeLabels = { expense: "Expense", income: "Income", transfer: "Transfer", loan: "Lend / borrow" };
                     const activeClass =
                       t === "income"
                         ? "bg-green-500/20 text-green-300 border border-green-500/30"
                         : t === "expense"
                         ? "bg-red-500/20 text-red-300 border border-red-500/30"
+                        : t === "loan"
+                        ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
                         : "bg-blue-500/20 text-blue-300 border border-blue-500/30";
                     return (
                       <button
@@ -478,8 +572,9 @@ export default function AddEntryModal({
                     onChange={(e) => {
                       const val = e.target.value;
                       setWalletId(val);
+                      setAccountId(defaultAccountFor(walletById(val)) ?? "");
                       setFromWalletUnmatched(false);
-                      setWalletMatchError(val === toWalletId ? "From and To wallets must be different." : "");
+                      setWalletMatchError("");
                       setError("");
                     }}
                     className={`w-full bg-[#0F1E40] border rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-1 transition ${
@@ -499,8 +594,9 @@ export default function AddEntryModal({
                     onChange={(e) => {
                       const val = e.target.value;
                       setToWalletId(val);
+                      setToAccountId(defaultAccountFor(walletById(val)) ?? "");
                       setToWalletUnmatched(false);
-                      setWalletMatchError(val === walletId ? "From and To wallets must be different." : "");
+                      setWalletMatchError("");
                       setError("");
                     }}
                     className={`w-full bg-[#0F1E40] border rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-1 transition ${
@@ -517,6 +613,93 @@ export default function AddEntryModal({
               </div>
             )}
 
+            {isTransfer && !isOpeningBalanceEdit && accounts.length > 0 && (
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  {accountSelect(accountId, setAccountId, "From account")}
+                  {accountSelect(toAccountId, setToAccountId, "To account")}
+                </div>
+                {internalMove && (
+                  <p className="mt-1.5 text-xs text-white/40">
+                    {accountId && toAccountId && accountId !== toAccountId
+                      ? "Same wallet, different account: an internal move. It isn't a transfer between wallets, or spending."
+                      : "Same wallet: pick two different accounts to move money between."}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {isLoan && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-4 gap-1">
+                  {LOAN_ACTIONS.map((a) => (
+                    <button
+                      key={a.value}
+                      type="button"
+                      onClick={() => { setLoanAction(a.value); setError(""); }}
+                      className={`py-2 text-xs font-semibold rounded-lg border transition ${
+                        loanAction === a.value ? "bg-purple-500/20 text-purple-200 border-purple-400/40" : "text-white/40 border-white/15 hover:text-white/70"
+                      }`}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-white/50 mb-1.5">Who or which loan</label>
+                    <select
+                      value={personId}
+                      onChange={(e) => { setPersonId(e.target.value); setError(""); }}
+                      className="w-full bg-[#0F1E40] border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white/40 transition"
+                    >
+                      {people.map((p) => (
+                        <option key={p.id} value={p.id}>{p.emoji ?? ""} {p.name}</option>
+                      ))}
+                      <option value="new">＋ Someone new, or a new loan</option>
+                    </select>
+                  </div>
+                  {personId === "new" && (
+                    <div>
+                      <label className="block text-xs font-medium text-white/50 mb-1.5">Name</label>
+                      <input
+                        type="text"
+                        value={newPersonName}
+                        onChange={(e) => { setNewPersonName(e.target.value); setError(""); }}
+                        placeholder="e.g. Lakshman, Bangarpet chit"
+                        className="w-full bg-white/10 border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40 transition"
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-white/50 mb-1.5">{loanMovesOut(loanAction) ? "From pot" : "Into pot"}</label>
+                    <select
+                      value={walletId}
+                      onChange={(e) => { setWalletId(e.target.value); setAccountId(defaultAccountFor(walletById(e.target.value)) ?? ""); }}
+                      className="w-full bg-[#0F1E40] border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white/40 transition"
+                    >
+                      {wallets.map((w) => (
+                        <option key={w.id} value={w.id}>{w.emoji ?? ""} {w.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {accountSelect(accountId, setAccountId, loanMovesOut(loanAction) ? "From account" : "Into account")}
+                </div>
+                <p className="text-xs text-white/40">
+                  {loanAction === "lend" && "Leaves the pot and goes on the list of money owed to you. Not spending."}
+                  {loanAction === "got_back" && "Comes back into the pot and comes off what they owe you. Not income."}
+                  {loanAction === "borrow" && "Lands in the pot and goes on the list of what you owe. Not income."}
+                  {loanAction === "repay" && "Leaves the pot and comes off what you owe. Not spending. Regular EMIs stay as expenses."}
+                  {personId !== "new" && (() => {
+                    const p = people.find((x) => x.id === personId);
+                    return p && p.amount_unset ? " This loan's amount isn't set yet: check it against its statement." : "";
+                  })()}
+                </p>
+              </div>
+            )}
+
             {isTransfer && !isOpeningBalanceEdit && wallets.length < 2 && (
               <p className="text-xs text-amber-400/80 bg-amber-400/8 border border-amber-400/15 rounded-lg px-3 py-2">
                 You need at least 2 wallets to make a transfer.
@@ -528,8 +711,8 @@ export default function AddEntryModal({
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">
                   Description{" "}
-                  {!isTransfer && <span className="text-red-400">*</span>}
-                  {isTransfer && <span className="text-white/25 font-normal">(optional)</span>}
+                  {!isTransfer && !isLoan && <span className="text-red-400">*</span>}
+                  {(isTransfer || isLoan) && <span className="text-white/25 font-normal">(optional)</span>}
                 </label>
                 <input
                   type="text"
@@ -542,7 +725,7 @@ export default function AddEntryModal({
             )}
 
             {/* Voice input — only in create mode */}
-            {!isEditing && (
+            {!isEditing && !isLoan && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-medium text-white/50">
@@ -593,7 +776,7 @@ export default function AddEntryModal({
             )}
 
             {/* Date + Wallet (income/expense) */}
-            {!isTransfer && (
+            {!isTransfer && !isLoan && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-white/50 mb-1.5">Date</label>
@@ -613,7 +796,7 @@ export default function AddEntryModal({
                     ) : (
                       <select
                         value={walletId}
-                        onChange={(e) => setWalletId(e.target.value)}
+                        onChange={(e) => { setWalletId(e.target.value); setAccountId(defaultAccountFor(walletById(e.target.value)) ?? ""); }}
                         className="w-full bg-[#0F1E40] border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition"
                       >
                         {wallets.map((w) => (
@@ -626,8 +809,11 @@ export default function AddEntryModal({
               </div>
             )}
 
-            {/* Date for transfer */}
-            {isTransfer && (
+            {/* Account (income/expense) */}
+            {!isTransfer && !isLoan && !isOpeningBalanceEdit && accountSelect(accountId, setAccountId, "Account")}
+
+            {/* Date for transfer and loans */}
+            {(isTransfer || isLoan) && (
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">Date</label>
                 <input
@@ -640,7 +826,7 @@ export default function AddEntryModal({
             )}
 
             {/* Category picker trigger — income/expense, non-opening-balance */}
-            {!isTransfer && !isOpeningBalanceEdit && !dataLoading && visibleCategories.length > 0 && (
+            {!isTransfer && !isLoan && !isOpeningBalanceEdit && !dataLoading && visibleCategories.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">Category</label>
                 <button
@@ -664,7 +850,7 @@ export default function AddEntryModal({
             )}
 
             {/* Spending Type — expense only */}
-            {!isTransfer && !isOpeningBalanceEdit && entryType === 'expense' && (
+            {!isTransfer && !isLoan && !isOpeningBalanceEdit && entryType === 'expense' && (
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">
                   Spending Type <span className="text-white/25 font-normal">(optional)</span>
@@ -694,7 +880,7 @@ export default function AddEntryModal({
             )}
 
             {/* Label picker trigger — income/expense, non-opening-balance */}
-            {!isTransfer && !isOpeningBalanceEdit && !dataLoading && visibleLabels.length > 0 && (
+            {!isTransfer && !isLoan && !isOpeningBalanceEdit && !dataLoading && visibleLabels.length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">
                   Labels <span className="text-white/25 font-normal">(multi-select)</span>
@@ -760,13 +946,14 @@ export default function AddEntryModal({
             </button>
             <button
               type="submit"
-              disabled={loading || (isTransfer && walletId === toWalletId)}
+              disabled={loading || (isTransfer && walletId === toWalletId && (!accountId || !toAccountId || accountId === toAccountId))}
               className="flex-1 bg-white text-[#0F1E40] text-sm font-semibold rounded-xl py-2.5 hover:bg-white/90 disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               {loading
                 ? isEditing ? "Saving..." : isTransfer ? "Transferring..." : "Saving..."
                 : isEditing ? "Save Changes"
-                : isTransfer ? "Transfer"
+                : isTransfer ? (internalMove ? "Move" : "Transfer")
+                : isLoan ? `Log ${LOAN_ACTIONS.find((a) => a.value === loanAction)!.label.toLowerCase()}`
                 : "Log Entry"}
             </button>
           </div>

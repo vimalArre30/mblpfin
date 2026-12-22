@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { FREE_ENTRY_LIMIT, getUserPlan, isAtFreeLimit } from "@/lib/tracker/plan";
+import { UUID_RE } from "@/lib/tracker/query-params";
+import { transferProblem } from "@/lib/tracker/money";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -29,6 +31,8 @@ export async function POST(req: NextRequest) {
     description?: string;
     date?: string;
     note?: string | null;
+    fromAccountId?: string | null;
+    toAccountId?: string | null;
   };
 
   try {
@@ -38,13 +42,27 @@ export async function POST(req: NextRequest) {
   }
 
   const { fromWalletId, toWalletId, amount, description, date, note } = body;
+  const fromAccountId = body.fromAccountId ?? null;
+  const toAccountId = body.toAccountId ?? null;
 
   if (!fromWalletId || !toWalletId || !amount) {
     return NextResponse.json({ error: "fromWalletId, toWalletId, and amount are required" }, { status: 400 });
   }
 
-  if (fromWalletId === toWalletId) {
-    return NextResponse.json({ error: "Cannot transfer to the same wallet" }, { status: 400 });
+  // Same pot, two different accounts = an internal move (migration 011, items 15-17).
+  if (transferProblem(fromWalletId, toWalletId, fromAccountId, toAccountId)) {
+    return NextResponse.json({ error: "Pick a different wallet or account to move money to." }, { status: 400 });
+  }
+  const isInternal = fromWalletId === toWalletId;
+
+  for (const a of [fromAccountId, toAccountId]) {
+    if (a !== null && !UUID_RE.test(a)) return NextResponse.json({ error: "invalid_account" }, { status: 400 });
+  }
+  const accountIds = [fromAccountId, toAccountId].filter((a): a is string => !!a);
+  if (accountIds.length) {
+    const { data: owned } = await supabase.from("accounts").select("id").eq("user_id", user.id).in("id", accountIds);
+    if ((owned?.length ?? 0) !== new Set(accountIds).size)
+      return NextResponse.json({ error: "account_not_found" }, { status: 404 });
   }
 
   const parsedAmount = Number(amount);
@@ -54,7 +72,7 @@ export async function POST(req: NextRequest) {
 
   const transferId = crypto.randomUUID();
   const txDate = date ?? new Date().toISOString().split("T")[0];
-  const txDescription = description?.trim() || "Transfer";
+  const txDescription = description?.trim() || (isInternal ? "Internal move" : "Transfer");
 
   const noteValue = note?.trim() || undefined;
 
@@ -68,6 +86,8 @@ export async function POST(req: NextRequest) {
       type: "debit",
       transfer_id: transferId,
       to_wallet_id: toWalletId,
+      account_id: fromAccountId,
+      is_internal: isInternal,
       description: txDescription,
       date: txDate,
       ...(noteValue ? { note: noteValue } : {}),
@@ -80,6 +100,8 @@ export async function POST(req: NextRequest) {
       type: "credit",
       transfer_id: transferId,
       to_wallet_id: null,
+      account_id: toAccountId,
+      is_internal: isInternal,
       description: txDescription,
       date: txDate,
       ...(noteValue ? { note: noteValue } : {}),

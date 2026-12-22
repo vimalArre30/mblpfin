@@ -32,6 +32,10 @@ export function rowKind(r: ExportRow): ExportKind {
   if (r.entry_type === "income" || r.entry_type === "expense" || r.entry_type === "transfer") {
     return r.entry_type;
   }
+  // Migration 011: a balance adjustment is never income or spending. It is
+  // exported with the transfers (signed), so every closing balance and every
+  // workbook formula stays right without changing the layout.
+  if (r.entry_type === "adjustment") return "transfer";
   return r.type === "credit" ? "income" : "expense";
 }
 
