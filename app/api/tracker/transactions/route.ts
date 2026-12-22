@@ -51,6 +51,8 @@ export async function POST(req: NextRequest) {
     label_ids?: string[];
     spending_type?: string | null;
     account_id?: string | null;
+    paid_via?: string | null;
+    source?: string;
   };
 
   try {
@@ -64,6 +66,14 @@ export async function POST(req: NextRequest) {
   if (entry_type && !["income", "expense"].includes(entry_type)) {
     return NextResponse.json({ error: "entry_type must be income or expense" }, { status: 400 });
   }
+  if (spending_type != null && !["need", "want", "one_off"].includes(spending_type)) {
+    return NextResponse.json({ error: "invalid_spending_type" }, { status: 400 });
+  }
+  const paidVia = body.paid_via ?? null;
+  if (paidVia !== null && !["cash", "upi", "card", "bank"].includes(paidVia)) {
+    return NextResponse.json({ error: "invalid_paid_via" }, { status: 400 });
+  }
+  const source = body.source === "voice" ? "voice" : "manual";
 
   // Account (migration 011, items 12-13): as sent, else the wallet's main account.
   let accountId: string | null = null;
@@ -98,6 +108,8 @@ export async function POST(req: NextRequest) {
       is_opening_balance: false,
       spending_type: entry_type === 'expense' ? (spending_type ?? null) : null,
       account_id: accountId,
+      paid_via: paidVia,
+      source,
       ...(noteValue ? { note: noteValue } : {}),
     })
     .select("id")
