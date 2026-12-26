@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
+import { getUserPlan, isOnboarded } from "@/lib/tracker/plan";
 
 // Private app routes — keep out of search indexes (belt + braces with robots.txt).
 export const metadata: Metadata = {
@@ -16,9 +17,12 @@ export default async function TrackerLayout({
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Login page — no chrome
+  // Log in and onboarding use the public-site design (SiteChrome): no dark app shell.
   if (!user) {
     return <div className="overflow-x-hidden">{children}</div>;
+  }
+  if (!isOnboarded(await getUserPlan(supabase, user.id))) {
+    return <>{children}</>;
   }
 
   return (

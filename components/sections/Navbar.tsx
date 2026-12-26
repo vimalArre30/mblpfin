@@ -109,18 +109,6 @@ export default function Navbar() {
                 </li>
               );
             })}
-            <li>
-              <Link
-                href="/pro" data-ga="paywall_viewed" data-ga-trigger-source="nav"
-                className={`relative flex items-center h-14 px-3 font-inter text-sm font-semibold whitespace-nowrap transition-colors ${
-                  pathname === "/pro"
-                    ? "text-amber-300 after:absolute after:bottom-0 after:inset-x-0 after:h-0.5 after:bg-amber-400"
-                    : "text-amber-400/80 hover:text-amber-300"
-                }`}
-              >
-                ★ Pro
-              </Link>
-            </li>
           </ul>
         ) : (
           <ul className="hidden lg:flex items-center gap-6">
@@ -132,16 +120,6 @@ export default function Navbar() {
                 }`}
               >
                 Blog
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/pro" data-ga="nav_click" data-ga-link-name="pricing"
-                className={`font-inter text-sm transition-colors ${
-                  pathname === "/pro" ? "text-white" : "text-white/50 hover:text-white"
-                }`}
-              >
-                Pricing
               </Link>
             </li>
             <li>
@@ -236,13 +214,6 @@ export default function Navbar() {
                     {label}
                   </Link>
                 ))}
-                <Link
-                  href="/pro" data-ga="paywall_viewed" data-ga-trigger-source="nav"
-                  onClick={() => setMenuOpen(false)}
-                  className="font-inter text-sm font-semibold text-amber-400 py-2.5"
-                >
-                  ★ Pro
-                </Link>
                 <div className="pt-3 mt-2 border-t border-white/[0.08] flex flex-col gap-2">
                   <p className="font-inter text-[11px] text-white/30 truncate">
                     {user?.email ?? user?.phone ?? ""}
@@ -258,7 +229,6 @@ export default function Navbar() {
             ) : (
               <>
                 <Link href="/writing" data-ga="nav_click" data-ga-link-name="blog" onClick={() => setMenuOpen(false)} className="font-inter text-sm text-white/60 hover:text-white transition-colors py-2.5">Blog</Link>
-                <Link href="/pro" data-ga="nav_click" data-ga-link-name="pricing"     onClick={() => setMenuOpen(false)} className="font-inter text-sm text-white/60 hover:text-white transition-colors py-2.5">Pricing</Link>
                 <a href={LINKS.mrbottomlineClub} data-ga="nav_click" data-ga-link-name="mrbottomline_club" target="_blank" rel="noopener noreferrer" className="font-inter text-sm text-white/60 hover:text-white transition-colors py-2.5">
                   mrbottomline.club ↗
                 </a>

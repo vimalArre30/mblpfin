@@ -35,12 +35,11 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
-      // /pricing is the legacy entry point — /pro is canonical
-      {
-        source: "/pricing",
-        destination: "/pro",
-        permanent: true,
-      },
+      // MBL PFin is free for the first 1,000 people: no pricing or Pro pages.
+      // Temporary redirects, so they can be reused if paid plans come back.
+      { source: "/pricing", destination: "/", permanent: false },
+      { source: "/pro", destination: "/", permanent: false },
+      { source: "/tracker/pro", destination: "/tracker/dashboard", permanent: false },
       // /blog → /writing (canonical blog route)
       {
         source: "/blog",
