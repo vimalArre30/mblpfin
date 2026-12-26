@@ -53,6 +53,16 @@ export function parseEntry(s: string): ParsedEntry {
   return { amt, what, cat, wal: w.length ? w.join(" to ") : "Cash", type: tr ? "t" : inc ? "i" : "e" };
 }
 
+/** 100000 reads as 1,00,000. Only whole-rupee runs change; decimals are left alone. */
+export function withCommas(s: string): string {
+  return s.replace(/(?<![\d.])\d[\d,]*/g, (run) => {
+    const tail = run.endsWith(",") ? "," : "";
+    const n = run.replace(/,/g, "");
+    const head = n.slice(0, -3).replace(/\B(?=(\d\d)+(?!\d))/g, ",");
+    return (n.length > 3 ? head + "," + n.slice(-3) : n) + tail;
+  });
+}
+
 type SR = {
   lang: string; interimResults: boolean; start(): void; stop(): void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
@@ -93,6 +103,17 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
     inp.value = "";
   };
 
+  // reformat as they type, keeping the cursor after the same digit
+  const onType = () => {
+    const v = withCommas(inp.value);
+    if (v === inp.value) return;
+    const at = inp.selectionStart ?? inp.value.length;
+    let seen = inp.value.slice(0, at).replace(/,/g, "").length;
+    inp.value = v;
+    let i = 0;
+    for (; i < v.length && seen > 0; i++) if (v[i] !== ",") seen--;
+    inp.setSelectionRange(i, i);
+  };
   const onSubmit = (e: Event) => { e.preventDefault(); if (inp.value.trim()) write(inp.value); else inp.focus(); };
   const sayButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-say]"));
   const onSay = (e: Event) => write((e.currentTarget as HTMLButtonElement).dataset.say || "");
@@ -107,17 +128,19 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
     status.textContent = "Listening. Say something like “paid 450 for groceries from HDFC”.";
     rec.onresult = (e) => {
       let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      inp.value = t; if (e.results[e.results.length - 1].isFinal) write(t);
+      inp.value = withCommas(t); if (e.results[e.results.length - 1].isFinal) write(t);
     };
     rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "Microphone access is blocked. Allow it in your browser settings, or type instead." : "Nothing came through. Try again, or type it."; };
     rec.onend = () => { mic.classList.remove("live"); mic.setAttribute("aria-label", "Speak an expense"); rec = null; };
     rec.start();
   };
   form.addEventListener("submit", onSubmit);
+  inp.addEventListener("input", onType);
   sayButtons.forEach((b) => b.addEventListener("click", onSay));
   mic.addEventListener("click", onMic);
   return () => {
     form.removeEventListener("submit", onSubmit);
+    inp.removeEventListener("input", onType);
     sayButtons.forEach((b) => b.removeEventListener("click", onSay));
     mic.removeEventListener("click", onMic);
     rec?.stop();
