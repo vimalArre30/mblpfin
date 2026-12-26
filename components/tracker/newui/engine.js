@@ -340,17 +340,19 @@ function parseVoice(s){
   var desc=t.replace(m?m[0]:'','').replace(/\b(paid|spent|for|on|from|by|via|using|upi|cash|card|rupees|rs|salary account|account|the|a)\b/gi,' ').replace(/\s+/g,' ').trim();desc=desc?desc.charAt(0).toUpperCase()+desc.slice(1):cat;
   return {amt:amt,type:type,cat:cat,wal:wal,via:via,desc:desc,kind:type==='e'?(/coffee|lunch|dinner|swiggy|zomato|movie/i.test(t)?'want':'need'):null};
 }
-function applyVoice(s){readForm();var v=$('#vText');if(v)v.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>Working it out…</small>';
+/* the words we heard, with commas in the amounts */
+function spoken(s){return esc(String(s).replace(/(^|[^\d.,])(\d{4,})/g,function(m,a,n){return a+commas(n)}))}
+function applyVoice(s){readForm();var v=$('#vText');if(v)v.innerHTML='<span class="heard">“'+spoken(s)+'”</span><small>Working it out…</small>';
   Promise.resolve(API.parseVoice(s,F.type==='t'?'transfer':'entry')).then(function(r){if(!r)throw new Error('');readForm();F.voice=true;
     if(r.type)F.type=r.type;if(r.amt)F.amt=r.amt;if(r.desc)F.desc=r.desc;if(r.note)F.note=r.note;else if(F.voiceNote&&F.note===F.voiceNote)F.note='';F.voiceNote=r.note||'';if(r.date&&r.date<=TODAY)F.date=r.date;
     if(F.type==='t'){if(r.wal)F.wal=r.wal;if(r.to)F.to=r.to;F.cat=''}else{if(r.cat&&CATMAP[r.cat])F.cat=r.cat;if(r.wal)F.wal=r.wal;if(r.via)F.via=r.via}
-    drawForm();var v2=$('#vText');if(v2)v2.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>'+(r.amt?'Filled in from what you said. Check it, then log it.':'Couldn’t find an amount. Fill it in, then log it.')+'</small>'},
-   function(err){var v3=$('#vText');if(v3)v3.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>'+esc(errMsg(err)==='Couldn’t save. Check your connection and try again.'?'Couldn’t work that out. Fill it in below.':errMsg(err))+'</small>'})}
+    drawForm();var v2=$('#vText');if(v2)v2.innerHTML='<span class="heard">“'+spoken(s)+'”</span><small>'+(r.amt?'Filled in from what you said. Check it, then log it.':'Couldn’t find an amount. Fill it in, then log it.')+'</small>'},
+   function(err){var v3=$('#vText');if(v3)v3.innerHTML='<span class="heard">“'+spoken(s)+'”</span><small>'+esc(errMsg(err)==='Couldn’t save. Check your connection and try again.'?'Couldn’t work that out. Fill it in below.':errMsg(err))+'</small>'})}
 function startVoice(){
   var mic=$('#fMic'),v=$('#vText');
   if(recog){try{recog.stop()}catch(e){}recog=null;return}
   if(SR){try{recog=new SR();recog.lang='en-IN';recog.interimResults=true;mic.classList.add('live');mic.setAttribute('aria-label','Stop listening');v.innerHTML='<b>Listening…</b><small>Say the amount, what it was for and the wallet</small>';
-    recog.onresult=function(ev){var s='';for(var i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript;v.innerHTML='<span class="heard">“'+esc(s)+'”</span>';if(ev.results[ev.results.length-1].isFinal)applyVoice(s)};
+    recog.onresult=function(ev){var s='';for(var i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript;v.innerHTML='<span class="heard">“'+spoken(s)+'”</span>';if(ev.results[ev.results.length-1].isFinal)applyVoice(s)};
     recog.onerror=function(ev){var vv=$('#vText');if(vv)vv.innerHTML='<b>'+(ev&&ev.error==='not-allowed'?'Microphone access is blocked':'Didn’t catch that')+'</b><small>'+(ev&&ev.error==='not-allowed'?'Allow the microphone in your browser settings, or type below.':'Tap the mic and try again, or type below.')+'</small>'};
     recog.onend=function(){recog=null;var m=$('#fMic');if(m){m.classList.remove('live');m.setAttribute('aria-label','Speak your entry')}};recog.start();return}catch(err){recog=null}}
   v.innerHTML='<b>Voice isn’t available in this browser</b><small>Use Chrome or Safari for voice, or type below.</small>';
