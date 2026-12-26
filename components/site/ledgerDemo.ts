@@ -21,7 +21,7 @@ const WALLETS: Array<[RegExp, string]> = [
   [/hdfc/i, "HDFC"], [/sbi/i, "SBI"], [/icici/i, "ICICI"], [/axis/i, "Axis"], [/kotak/i, "Kotak"],
   [/credit card|card/i, "Card"], [/upi|gpay|phonepe|paytm/i, "UPI"], [/cash/i, "Cash"], [/saving/i, "Savings"],
 ];
-const MULT: Record<string, number> = { thousand: 1000, k: 1000, lakh: 100000, lakhs: 100000, crore: 10000000, hundred: 100 };
+const MULT: Record<string, number> = { thousand: 1000, thousands: 1000, k: 1000, lakh: 100000, lakhs: 100000, crore: 10000000, hundred: 100 };
 /** Same ceiling as an entry in the app. */
 export const DEMO_MAX = 1500000;
 // money coming in, including the common misspelling "recieved"
@@ -29,9 +29,14 @@ const INCOME = /\bre(?:cei|cie)(?:ve|ved|ving|pt)\b|\brecd\b|salary|stipend|bonu
 
 export type ParsedEntry = { amt: number | null; what: string; cat: string; wal: string; type: "e" | "i" | "t" };
 
+/** Speech can write 10,000 as "10 000" (or "1 00 000"): make it one number again. */
+export function joinDigits(s: string): string {
+  return s.replace(/(?<![\d.,])\d{1,3}(?:\s\d{2})*\s\d{3}(?![\d])/g, (run) => run.replace(/\s/g, ""));
+}
+
 export function parseEntry(s: string): ParsedEntry {
-  const t = s.replace(/,/g, "").trim();
-  const m = t.match(/(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(k|thousand|lakhs|lakh|crore|hundred)?\b/i);
+  const t = joinDigits(s).replace(/,/g, "").trim();
+  const m = t.match(/(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(k|thousands|thousand|lakhs|lakh|crore|hundred)?\b/i);
   const amt = m ? Math.round(parseFloat(m[1]) * (m[2] ? MULT[m[2].toLowerCase()] : 1)) : null;
   const inc = INCOME.test(t);
   const tr = /\btransfer|moved?\b/i.test(t);
@@ -128,7 +133,7 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
     status.textContent = "Listening. Say something like “paid 450 for groceries from HDFC”.";
     rec.onresult = (e) => {
       let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      inp.value = withCommas(t); if (e.results[e.results.length - 1].isFinal) write(t);
+      inp.value = withCommas(joinDigits(t)); if (e.results[e.results.length - 1].isFinal) write(t);
     };
     rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "Microphone access is blocked. Allow it in your browser settings, or type instead." : "Nothing came through. Try again, or type it."; };
     rec.onend = () => { mic.classList.remove("live"); mic.setAttribute("aria-label", "Speak an expense"); rec = null; };
