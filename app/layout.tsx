@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: { url: "/favicon.svg", type: "image/svg+xml" },
+    icon: { url: "/favicon.svg?v=2", type: "image/svg+xml" },
   },
   openGraph: {
     title: "MBL PFin — Track Every Rupee. By Voice.",
@@ -114,7 +114,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${playfair.variable} ${inter.variable} ${bricolage.variable} ${kalam.variable}`}>
       <head>
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
         {/* Note: per-page canonicals are injected automatically by Next.js
             via metadata.alternates.canonical on each page. Do NOT add a
             site-wide <link rel="canonical"> here — it would override every
