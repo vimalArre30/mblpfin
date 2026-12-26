@@ -81,6 +81,7 @@ export default function LoginPage() {
       setPhoneStatus("sent");
       setCooldown(30);
     } catch (err: unknown) {
+      track("action_failed", { action: "otp_send" });
       setPhoneError(err instanceof Error ? err.message : "Couldn’t send the code. Try again.");
       setPhoneStatus("idle");
     }

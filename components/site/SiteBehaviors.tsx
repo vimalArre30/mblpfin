@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { setupLedgerDemo } from "./ledgerDemo";
+import { tagForGa } from "./gaTags";
 import { refinePage, sizePhones } from "./refinements";
 
 /**
@@ -88,6 +89,7 @@ export default function SiteBehaviors() {
     const root = document.getElementById("mbl-site");
     if (!root) return;
     const cleanups: Array<() => void> = [];
+    cleanups.push(tagForGa(root, pathname));
     const main = root.querySelector<HTMLElement>("#main")!;
 
     // close the menu, mark the current page

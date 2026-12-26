@@ -82,6 +82,7 @@ export default function OnboardingClient({
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      track("action_failed", { action: "onboarding" });
       setError(data.error ?? "Failed to save profile. Please try again.");
       setSubmitting(false);
       return;

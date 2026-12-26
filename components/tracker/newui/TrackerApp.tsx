@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bricolage_Grotesque, Kalam } from "next/font/google";
 import { createClient } from "@/lib/supabase/client";
 import { loadCfg, makeApi, type Engine } from "./data";
+import { trackApi, trackClicks } from "./analytics";
 import "./newui.css";
 
 const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" });
@@ -27,6 +28,7 @@ export default function TrackerApp() {
     let dead = false;
     let pending: Promise<void> | null = null;
     let again = false;
+    let untrack: (() => void) | null = null;
     const supabase = createClient();
 
     const reload = () => {
@@ -45,7 +47,8 @@ export default function TrackerApp() {
         if (!shell.current.firstChild) shell.current.innerHTML = SKELETON;
         const av = host.current.querySelector(".top .av");
         if (av) av.textContent = (cfg.profile.name || cfg.profile.user || "•").trim().charAt(0).toUpperCase();
-        const api = makeApi(supabase, reload, () => undefined);
+        const api = trackApi(makeApi(supabase, reload, () => undefined));
+        untrack = trackClicks(host.current, api.walletUuid);
         engine = mod.mountTracker(cfg, api) as Engine;
         setState("ready");
       } catch (e: any) {
@@ -61,6 +64,7 @@ export default function TrackerApp() {
     return () => {
       dead = true;
       document.removeEventListener("visibilitychange", onFocus);
+      untrack?.();
       engine?.destroy();
     };
   }, []);

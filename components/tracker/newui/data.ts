@@ -343,6 +343,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
     },
     hold(key: string) { held.add(key); },
     release(key: string) { held.delete(key); },
+    walletUuid(local: string): string | undefined { return maps?.walBack.get(local); },
 
     async remove(ref: Ref) {
       if (!ref) return;
