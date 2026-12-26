@@ -901,3 +901,42 @@ html.snap{scroll-padding-top:72px}
 .mbl-site .lg-card .btn[aria-busy="true"]{opacity:.8;cursor:progress}
 .mbl-site .lg-card .btn[aria-busy="true"]::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:8px;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lgspin .7s linear infinite}
 @keyframes lgspin{to{transform:rotate(360deg)}}
+
+/* policy pages: heading band, contents rail, one card per section */
+.mbl-site .lp-head{background:var(--white);border-bottom:2px solid var(--ink);padding:52px 0 40px}
+.mbl-site .lp-head h1{font-size:clamp(38px,5.4vw,64px)}
+.mbl-site .lp-date{display:inline-block;margin-top:16px;padding:5px 12px;border:1.5px solid var(--note-b);border-radius:999px;background:var(--note);color:var(--ink-2);font-size:13.5px;font-weight:600}
+.mbl-site .lp-intro{margin-top:22px;max-width:78ch;color:var(--ink-2);font-size:18px;line-height:1.6}
+.mbl-site .lp-intro p{max-width:none}
+.mbl-site .lp-grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:clamp(24px,3.5vw,48px);align-items:start;padding-top:40px;padding-bottom:88px}
+.mbl-site .lp-side{position:sticky;top:96px;display:flex;flex-direction:column;gap:18px;max-height:calc(100vh - 116px);overflow:auto;padding-bottom:6px}
+.mbl-site .lp-label{font-family:var(--hand);font-size:22px;font-weight:700;color:var(--blue);margin-bottom:8px}
+.mbl-site .lp-side ol{list-style:none;padding:0;border-left:2px solid var(--rule)}
+.mbl-site .lp-side li a{display:flex;gap:10px;padding:7px 0 7px 14px;color:var(--ink-2);text-decoration:none;font-size:14.5px;font-weight:600;line-height:1.35}
+.mbl-site .lp-side li a span{color:var(--grey);min-width:14px}
+.mbl-site .lp-side li a:hover{color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}
+.mbl-site .lp-side .btn{margin:0 4px 4px 0}
+.mbl-site .lp-body{display:flex;flex-direction:column;gap:20px}
+.mbl-site .lp-card{background:var(--white);border:2px solid var(--ink);border-radius:16px;padding:clamp(20px,3vw,32px);scroll-margin-top:92px}
+.mbl-site .lp-card h2{display:flex;align-items:center;gap:14px;font-size:clamp(20px,2.2vw,25px);letter-spacing:-.02em;line-height:1.2;margin-bottom:16px}
+.mbl-site .lp-num{flex:none;width:36px;height:36px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-content:center;font-size:16px}
+.mbl-site .lp-card h3{font-size:17px;margin:22px 0 6px;padding-top:18px;border-top:1px solid var(--rule)}
+.mbl-site .lp-card h2+h3{margin-top:0;padding-top:0;border-top:0}
+.mbl-site .lp-card p,.mbl-site .lp-card li{color:var(--ink-2);font-size:16px;line-height:1.65;max-width:none}
+.mbl-site .lp-card p+p,.mbl-site .lp-card p+ul,.mbl-site .lp-card ul+p{margin-top:12px}
+.mbl-site .lp-card ul{list-style:none;padding:0}
+.mbl-site .lp-card li{position:relative;padding-left:22px}
+.mbl-site .lp-card li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--saffron)}
+.mbl-site .lp-card li+li{margin-top:9px}
+.mbl-site .lp-card b,.mbl-site .lp-card strong,.mbl-site .lp-card li>span,.mbl-site .lp-card p>span{color:var(--ink);font-weight:700}
+/* the email to send, set out like a message */
+.mbl-site .lp-card ul.lp-mail{margin-top:14px;background:var(--paper);border:1.5px dashed var(--ink);border-radius:12px;padding:6px 18px}
+.mbl-site .lp-card ul.lp-mail li{padding:11px 0;margin:0}
+.mbl-site .lp-card ul.lp-mail li+li{border-top:1px solid var(--rule)}
+.mbl-site .lp-card ul.lp-mail li::before{display:none}
+@media (max-width:860px){
+  .mbl-site .lp-head{padding:32px 0 28px}
+  .mbl-site .lp-intro{font-size:16.5px}
+  .mbl-site .lp-grid{grid-template-columns:minmax(0,1fr);padding-top:24px;padding-bottom:56px}
+  .mbl-site .lp-side{position:static;max-height:none;overflow:visible}
+}

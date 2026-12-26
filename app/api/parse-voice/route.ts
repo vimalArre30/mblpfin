@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { todayIST } from "@/lib/ai/parse-entries";
 
 const OPENING_BALANCE_SYSTEM_TEMPLATE = `You are a financial assistant. The user has spoken an opening balance entry.
 Extract the following from their transcript and return ONLY valid JSON:
@@ -112,7 +113,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No transcript provided" }, { status: 400 });
   }
 
-  const today = new Date().toISOString().split("T")[0];
+  // India's date, not UTC: before 5:30 am IST the UTC date is still yesterday
+  const today = todayIST();
 
   const systemPrompt =
     mode === "opening_balance"

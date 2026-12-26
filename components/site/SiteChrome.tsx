@@ -9,7 +9,7 @@ import { HEADER_HTML, FOOTER_HTML, SCREEN_TEMPLATES_HTML } from "./generated/chr
 /**
  * Routes that use the new public site design (Dec 2026 redesign, prototype v7).
  * Everything else keeps the existing chrome: the logged-in tracker, article
- * pages under /writing/[slug], /privacy, /delete-account and /tools.
+ * pages under /writing/[slug] and /tools.
  */
 const NEW_SITE_ROUTES = new Set([
   "/",
@@ -24,6 +24,8 @@ const NEW_SITE_ROUTES = new Set([
   "/security",
   "/whats-new",
   "/help",
+  "/privacy",
+  "/delete-account",
   "/tracker/login",
   "/tracker/onboarding",
 ]);
