@@ -439,3 +439,6 @@ html:has(.mbl),body:has(.mbl){overflow:hidden}
 .mbl .voicebox .mic.live{background:var(--red)!important;color:#fff!important}
 .mbl .voicebox .mic.live svg{stroke:#fff}
 .mbl .voicebox .mic.live svg rect{fill:#fff}
+
+/* phones: a wide chart swipes inside its card instead of widening the page */
+.mbl .g>*{min-width:0}

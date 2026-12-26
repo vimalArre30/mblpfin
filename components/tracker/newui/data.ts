@@ -226,7 +226,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
       const to = m.wal.get(credit ? credit.wallet_id : debit.to_wallet_id);
       if (!from || !to) continue;
       const e: Row = {
-        ...base, id: "e" + ++n, type: "t", amt: Math.abs(Number(debit.amount)), wal: from, to,
+        ...base, id: "e" + t.transfer_id, seq: ++n, type: "t", amt: Math.abs(Number(debit.amount)), wal: from, to,
         cat: debit.is_internal ? "Internal move" : "Transfer", kind: null, via: VIA_IN[debit.paid_via] ?? "",
         tid: t.transfer_id, sids: pair.map((x) => x.id),
       };
@@ -248,7 +248,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     const owner = walletUuidById.get(t.wallet_id);
     if (t.entry_type === "adjustment" || t.is_opening_balance) {
       const e: Row = {
-        ...base, id: "e" + ++n, type: "a", sg: amt < 0 ? -1 : 1, amt: Math.abs(amt), wal,
+        ...base, id: "e" + t.id, seq: ++n, type: "a", sg: amt < 0 ? -1 : 1, amt: Math.abs(amt), wal,
         desc: t.is_opening_balance ? "Opening balance" : base.desc || "Balance adjustment", cat: "Balance adjustment",
         kind: null, via: "", sid: t.id,
       };
@@ -260,7 +260,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     }
     const kind = t.spending_type === "one_off" ? "oneoff" : t.spending_type === "need" || t.spending_type === "want" ? t.spending_type : null;
     const e: Row = {
-      ...base, id: "e" + ++n, type: t.entry_type === "income" ? "i" : "e", amt: Math.abs(amt), wal,
+      ...base, id: "e" + t.id, seq: ++n, type: t.entry_type === "income" ? "i" : "e", amt: Math.abs(amt), wal,
       cat: catName.get(t.category_id) ?? "Uncategorised", kind: t.entry_type === "expense" ? kind : null, oo: kind === "oneoff",
       via: VIA_IN[t.paid_via] ?? "", sid: t.id,
     };
@@ -276,8 +276,8 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
 
   // recurring
   const recRows: Row[] = (recRes.recurring ?? recRes.data ?? recRes ?? []) as Row[];
-  const rec = (Array.isArray(recRows) ? recRows : []).map((r: Row, i: number) => {
-    const id = "r" + (i + 1);
+  const rec = (Array.isArray(recRows) ? recRows : []).map((r: Row) => {
+    const id = "r" + r.id;
     m.rec.set(id, r.id);
     const cat = r.categories?.name ?? catName.get(r.category_id) ?? "";
     const icon = m.catByName.get(cat)?.icon || "🔁";
