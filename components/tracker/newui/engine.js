@@ -1254,11 +1254,208 @@ function refreshData(cfg){
   render(true);
 }
 (function(){var r=fromPath(location.pathname);if(r){S.view=r.v;if(r.wid)S.wid=r.wid}})();
+
+/* ===================== UI refinements: icons, colours, layout. No data or flow changes. ===================== */
+var __refineOff=(function(){
+/* MBL PFin icon set: 24px grid, 1.7 ink line, one theme-blue fill behind.
+   Each entry: [label, fill shape(s), ink line(s)] */
+var ICONS=(function(){
+function r(x,y,w,h,k){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(k==null?2:k)+'"/>'}
+function c(x,y,R){return '<circle cx="'+x+'" cy="'+y+'" r="'+R+'"/>'}
+function p(d){return '<path d="'+d+'"/>'}
+return {
+ scale:['Balance check',p('M3 13h7a3.5 3.5 0 0 1-7 0zM14 13h7a3.5 3.5 0 0 1-7 0z'),p('M12 4v16M7 20h10M5 7h14M6.5 7 3 13h7zM17.500 7 14 13h7zM3 13a3.500 3.500 0 0 0 7 0M14 13a3.500 3.500 0 0 0 7 0')],
+ wallet:['Wallet',r(13,11,8,5,1.5),r(3,6,18,13,3)+p('M6 6l10-3v3')+r(14,11,7,5,1.5)+c(16.6,13.5,.4)],
+ cash:['Cash',c(12,12,3),r(2.5,6.5,19,11)+c(12,12,3)+p('M5.5 9.5v5M18.5 9.5v5')],
+ bank:['Bank',p('M3.5 9 12 4l8.5 5z'),p('M3.5 9 12 4l8.5 5zM6 11.5v6M10 11.5v6M14 11.5v6M18 11.5v6M3.5 20h17')],
+ card:['Card',r(3,9,18,3,0),r(3,6,18,12,2.5)+p('M3 9h18M3 12h18M6.5 15h4')],
+ coins:['Coins',c(9,9,5),c(9,9,5)+c(15.5,15,5)+p('M7.5 9h3M9 7.5v3')],
+ pill:['Emergency',p('M5 8h14v11H5z'),r(3.5,7.5,17,12,2.5)+p('M9 7.5V5h6v2.5M12 11v5M9.5 13.5h5')],
+ plane:['Travel',p('M4 13l16-7-5 13-3-5z'),p('M3.5 12.5 20 5l-6 15-3.5-6zM10.5 14 20 5')],
+ build:['Construction',r(4,12,16,8,1),r(4,12,16,8,1)+p('M4 16h16M12 12v4M8 16v4M16 16v4M5 9l7-5 7 5')],
+ gold:['Gold',p('M7 13h10l3 6H4z'),p('M8.5 7h7l2 5h-11zM5.5 14h13l2 5h-17z')],
+ lend:['Lending',c(12,7,3.5),c(12,7,3.5)+p('M3 14h3l4 2h4a1.5 1.5 0 0 1 0 3h-4M14 18l6-3a1.6 1.6 0 0 1 1.3 2.8L15 21H3')],
+ gym:['Fitness',r(5,8,3,8,1)+r(16,8,3,8,1),r(5,8,3,8,1)+r(16,8,3,8,1)+p('M8 12h8M2.5 10v4M21.5 10v4')],
+ phone:['Phone',r(8.5,5,7,12,0),r(7,3,10,18,2.5)+p('M10.5 18h3')],
+ briefcase:['Work',r(4,12,16,7,1),r(3,8,18,12,2.5)+p('M9 8V5h6v3M3 13h18M12 12v2')],
+ salad:['Groceries',p('M5 11h14l-1.5 8h-11z'),p('M4 10h16l-2 10H6zM8 10l3-6M16 10l-3-6M10 13v4M14 13v4')],
+ plate:['Eating out',c(13,12,4),c(13,12,6.5)+c(13,12,3)+p('M3 4v5a1.5 1.5 0 0 0 3 0V4M4.5 10.5V20')],
+ scooter:['Delivery',r(3,7,7,6,1),r(3,7,7,6,1)+c(6,17,2.5)+c(18,17,2.5)+p('M8.5 17h7l1.5-7V6h-3M10 13h5.5')],
+ cup:['Coffee',p('M5 11h12v3a6 6 0 0 1-12 0z'),p('M5 10h12v4a6 6 0 0 1-12 0zM17 12h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3.5M12 3v3.5M4 21h14')],
+ snack:['Travel food',p('M4 17 12 5l8 12z'),p('M3.5 18 12 5l8.5 13zM9 14h.1M13 12h.1M14 15h.1')],
+ glass:['Party',p('M7 8h10a5 5 0 0 1-10 0z'),p('M6.5 4h11l-.5 4a5 5 0 0 1-10 0zM12 13v7M8 20h8')],
+ drumstick:['Meat and fish',p('M4 12c3-5 9-5 13 0-4 5-10 5-13 0z'),p('M3.5 12c3.500-5.5 10-5.500 14 0-4 5.500-10.500 5.500-14 0zM17.500 12l3.500-4v8zM7.500 11h.1')],
+ fuel:['Fuel',r(6,6,6,5,1),r(4,4,10,16,1.5)+r(6,6,6,5,1)+p('M3 20h12M14 9h3v8a1.5 1.5 0 0 0 3 0V9l-3-3')],
+ car:['Car',p('M4 12h16v5H4z'),p('M3.5 17v-5l2-5h13l2 5v5zM3.5 12h17M7 17v2M17 17v2M7 14.5h1M16 14.5h1')],
+ wrench:['Service',c(16,8,3.5),p('M20 6.500 17 9.500 14.500 7 17.500 4a5 5 0 0 0-6.500 6.500L4 17.500 6.500 20l7-7A5 5 0 0 0 20 6.500z')],
+ auto:['Cabs and autos',p('M5 7h9l4 6H5z'),p('M4 17V8a2 2 0 0 1 2-2h8l6 8v3h-2M4 13h15M12 6v7M9 17h6')+c(7,17.500,2)+c(17,17.500,2)],
+ parking:['Parking and tolls',r(4,4,16,16,3),r(3.5,3.500,17,17,3.500)+p('M9.500 17V7h3.500a3 3 0 0 1 0 6H9.500')],
+ bulb:['Utilities',c(12,10,4),p('M9 16c0-2-3-3-3-6.500a6 6 0 0 1 12 0c0 3.500-3 4.500-3 6.500zM9.500 19h5M10.500 21.500h3')],
+ home:['Home',r(9.5,13,5,7,.5),p('M3 11 12 4l9 7M5.500 9.500V20h13V9.500M9.500 20v-7h5v7')],
+ bed:['Furniture',r(4,10,7,4,1),p('M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6')+r(5,10,4,3,1)],
+ wifi:['Internet',c(12,18,2.5),p('M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0')+c(12,19,.7)],
+ person:['Allowance',c(12,8,4),c(12,8,4)+p('M4.500 20a7.500 7.500 0 0 1 15 0')],
+ health:['Healthcare',c(12,12,5),r(3.5,3.5,17,17,4)+p('M12 7.500v9M7.500 12h9')],
+ gift:['Gifts',r(5,12,14,8,1),r(4,9,16,4,1)+p('M5.500 13v7h13v-7M12 9v11M12 9C9 9 7.500 7.500 8 6s3-1.500 4 3c1-4.500 3.500-4.500 4-3S15 9 12 9')],
+ donate:['Donations',p('M12 19c-5-3.500-7-6-7-8.500a3.500 3.500 0 0 1 7-1 3.500 3.500 0 0 1 7 1c0 2.500-2 5-7 8.500z'),p('M12 17c-5-3.500-7-6-7-8.500a3.500 3.500 0 0 1 7-1 3.500 3.500 0 0 1 7 1c0 2.500-2 5-7 8.500zM5 21h14')],
+ scissors:['Grooming',c(6,7,3)+c(6,17,3),c(6,7,3)+c(6,17,3)+p('M8.500 8.500 20 17M8.500 15.500 20 7')],
+ shirt:['Clothes',p('M8 9h8v11H8z'),p('M8 4 3 7.500l2 4 2.500-1V20h9v-9.500l2.500 1 2-4L16 4c-1 3-7 3-8 0z')],
+ pulse:['Health',p('M12 20c-6-4-9-7-9-11a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 4-3 7-9 11z'),p('M12 20c-6-4-9-7-9-11a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 4-3 7-9 11zM4 12h4l2-3 3 6 2-3h5')],
+ run:['Hobbies',c(15,5,2.5),c(15,5,2)+p('M5 11l4-3 4 1-2 6 4 3v4M11 15l-3 3H4M13 9l2 4h4')],
+ film:['Entertainment',r(3,9,18,4,0),r(3,9,18,11,2)+p('M3 9l17-5 1 4M8 7.500l3 1.500M13 6l3 1.500M3 13h18')],
+ book:['Learning',p('M12 6c3-2 6-2 8-1v13c-2-1-5-1-8 1z'),p('M12 6c-2-2-5-2-8.500-1v13c3.500-1 6.500-1 8.500 1 2-2 5-2 8.500-1V5C17 4 14 4 12 6zM12 6v13')],
+ emi:['EMI',c(16,16,5),r(3,4,14,14,2)+p('M3 9h14M7 2.500v3M13 2.500v3')+c(16,16,4.500)+p('M16 14v2l1.500 1')],
+ receipt:['Interest and fees',p('M6 3h12v8H6z'),p('M5 3h14v18l-2.500-1.500L14 21l-2-1.500L10 21l-2.500-1.500L5 21zM8.500 8h7M8.500 12h7M8.500 16h4')],
+ repay:['Repayment',c(14,12,6),c(14,12,6)+p('M2.500 12h10M9 8.500l3.500 3.500L9 15.500')],
+ chit:['Chit fund',p('M7 5h10l4 5-9 10-9-10z'),p('M7 4h10l4 6-9 10-9-10zM3 10h18M9 10l3 10 3-10-3-6z')],
+ land:['Land',p('M3 17c5-3 13-3 18 0v3H3z'),p('M3 18c5-3 13-3 18 0M12 15V6M12 9C9 9 7 7 7 4c3 0 5 2 5 5M12 11c3 0 5-2 5-5-3 0-5 2-5 5')],
+ tractor:['Farm',c(7,16,4),c(7,16,4)+c(18,17,2.500)+p('M5 12V5h7l2 7h6v4M11 16h4.500M17 12V8')],
+ invest:['Investments',p('M4 20v-5h4v5zM10 20v-8h4v8zM16 20V9h4v11z'),p('M3 20.500h18M4 12l6-5 4 3 6-6M15.500 4H20v4.500')],
+ loss:['Loss',p('M16 20v-5h4v5z'),p('M3 20.500h18M4 6l6 6 4-3 6 7M15.500 16H20v-4.500')],
+ candle:['Stocks',r(5,8,4,8,.5)+r(15,6,4,9,.5),r(5,8,4,8,.5)+r(15,6,4,9,.5)+p('M7 4v4M7 16v4M17 3v3M17 15v4')],
+ piggy:['Savings',p('M5 12c0-3 3-5 7-5s7 2 7 5-3 5-7 5-7-2-7-5z'),p('M5 11c1-3 4-4.500 7-4.500 2 0 3.500.500 4.500 1.500L20 7v4l1.500 1v3l-2.500.500-1.500 2V20h-3v-2h-4v2H7.500v-3C5.500 15.500 4.500 13.500 5 11zM10 10h4M16 11.500h.1')],
+ lock:['Deposit',r(5,11,14,9,2),r(5,11,14,9,2)+p('M8 11V8a4 4 0 0 1 8 0v3M12 14v3')],
+ laptop:['Tools',r(5,5,14,9,1),r(5,5,14,11,1.500)+p('M2.500 19h19l-2.500-3H5z')],
+ box:['Vendors',p('M12 12l8-4v9l-8 4z'),p('M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9M8 6l8 4')],
+ doc:['Paperwork',p('M14 3l5 5h-5z'),p('M5 3h9l5 5v13H5zM14 3v5h5M8.500 12h7M8.500 16h7')],
+ refund:['Refund',c(12,13,3.500),p('M4 9h10a6 6 0 0 1 0 12H9M8 5 4 9l4 4')],
+ pie:['Budget',p('M12 3a9 9 0 0 1 9 9h-9z'),c(12,12,9)+p('M12 3v9h9')],
+ voice:['Voice',r(9,3,6,11,3),r(9,3,6,11,3)+p('M5 11a7 7 0 0 0 14 0M12 18v3M8.500 21h7')],
+ note:['Summary',p('M14 14h6l-6 6z'),p('M4 4h16v10l-6 6H4zM14 20v-6h6M8 9h8M8 13h4')],
+ repeat:['Repeats',c(12,12,3),p('M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3')],
+ search:['Search',c(10.500,10.500,4),c(10.500,10.500,6.500)+p('M15.500 15.500 21 21')],
+ download:['Download',r(4,17,16,3,1),p('M12 3v12M7 10.500l5 5 5-5M4 16v4h16v-4')],
+ beach:['Trip',p('M4 11a8 8 0 0 1 16 0z'),p('M4 11a8 8 0 0 1 16 0zM12 11v9M5 21h14')],
+ target:['Goal',c(12,12,3),c(12,12,9)+c(12,12,5)+c(12,12,1)],
+ other:['Other',c(12,12,4),c(12,12,9)+p('M8 12h.1M12 12h.1M16 12h.1')]
+};})();
+var EMOJI={'⚖':'scale','🏛':'bank','💰':'wallet','👛':'wallet','💊':'pill','✈':'plane','🏦':'bank','🏗':'build','🪙':'gold','💵':'cash','🤝':'lend','🏋':'gym','📱':'phone','💼':'briefcase','🥗':'salad','🍽':'plate','🛵':'scooter','☕':'cup','🥪':'snack','🍷':'glass','🍗':'drumstick','⛽':'fuel','🚗':'car','🔧':'wrench','🛺':'auto','🅿':'parking','💡':'bulb','🏠':'home','🛏':'bed','📶':'wifi','👩':'person','🏥':'health','🎁':'gift','🛕':'donate','💈':'scissors','👕':'shirt','🩺':'pulse','🏃':'run','🎬':'film','📚':'book','📊':'emi','🧾':'receipt','💸':'repay','💎':'chit','🌾':'land','🚜':'tractor','📈':'invest','📉':'loss','💹':'candle','🐖':'piggy','🔒':'lock','💻':'laptop','📦':'box','📝':'doc','↩':'refund','🎤':'voice','✨':'note','🔁':'repeat','🔍':'search','⬇':'download','🏖':'beach','💳':'card','🎯':'target'};
+function iconSvg(n){var i=ICONS[n]||ICONS.other;return '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><g class="a">'+i[1]+'</g><g class="l">'+i[2]+'</g></svg>'}
+
+/* ===================== v4: styling only. Every screen and flow is the prototype. ===================== */
+/* one muted colour per wallet group */
+var GCOL={everyday:'#3E5A8A',goals:'#3F7A66',projects:'#8A7234',invest:'#4F7C8A',biz:'#7A5C86',owe:'#9A5548',lent:'#8A5A70'};
+function skin(){S.wallets.forEach(function(w){w.c=GCOL[w.g]||GCOL.everyday})}
+WPAL=['#3E5A8A','#3F7A66','#9A5548','#7A5C86','#8A7234','#4F7C8A','#8A5A70','#66713F','#5B5F97','#A0673F','#47685A','#6E6A86','#87544B','#556B82'];
+CATCOL.splice(0,CATCOL.length,'#3E5A8A','#B0645A','#3F7A66','#C08A2E','#7A5C86','#8A5A70','#4F7C8A','#8A7234');
+var _render3=render;render=function(k){skin();_render3(k);$$('.wal').forEach(function(b){if(b.dataset.wal)b.style.setProperty('--wc',W(b.dataset.wal).c)})};
+/* coming up: amounts in the same font as What changed, with a rupee mark */
+var _coming=comingHtml;comingHtml=function(){return _coming().replace(/<span class="(in|out)" style="font-family:var\(--hand\)[^"]*">([+−])/g,'<span class="cu-amt $1">$2₹')};
+/* everything is free: no Pro tab, plan page or plan settings */
+$$('[data-go="pro"]').forEach(function(b){b.hidden=true;b.style.display='none'});
+var _set3=V.settings;V.settings=function(){if(S.setSec==='plan')S.setSec='profile';return _set3().replace(/<button data-sec="plan"[^>]*>Plan<\/button>/,'').replace('categories and your plan.','and categories.')};
+V.pro=function(){S.view='dashboard';return V.dashboard()};
+/* dashboard: Need vs want sits under Pace, Last 6 months under What changed, and the ledger ends level with the right-hand column */
+var _pace4=paceHtml;paceHtml=function(){return '<div class="pstack" data-under="Need vs want">'+_pace4()+'</div>'};
+var _chg4=changesHtml;changesHtml=function(){return '<div class="pstack" data-under="Last 6 months">'+_chg4()+'</div>'};
+var _dash4=V.dashboard;V.dashboard=function(){var l=ledger;ledger=function(a,b,n){return l(a,b,n===8?60:n)};try{return _dash4()}finally{ledger=l}};
+function fitDash(){
+  var side=$('#view .g.gside');if(!side||S.view!=='dashboard')return;
+  var L=side.children[0],R=side.children[1],led=L&&L.querySelector('.led');if(!led||!R||!R.lastElementChild)return;
+  var kids=[].slice.call(led.children);kids.forEach(function(k){k.style.display=''});led.style.height='';
+  var two=L.offsetTop===R.offsetTop;
+  /* note starts level with the top of the table, not with the "Recent entries" heading */
+  R.style.paddingTop=two?(led.offsetTop-L.offsetTop)+'px':'';
+  var target=R.lastElementChild.offsetTop+R.lastElementChild.offsetHeight-led.offsetTop;
+  var rows=0;kids.forEach(function(k){
+    if(k.classList.contains('row'))rows++;
+    var over=two?k.offsetTop+k.offsetHeight>led.clientTop+target-2+(k.offsetParent===led?0:led.offsetTop):rows>8;
+    if(over)k.style.display='none'});
+  var shown=kids.filter(function(k){return k.style.display!=='none'});
+  while(shown.length&&shown[shown.length-1].classList.contains('dh'))shown.pop().style.display='none';
+  if(two)led.style.height=target+'px';
+}
+var dashRO=window.ResizeObserver&&new ResizeObserver(function(){requestAnimationFrame(fitDash)});
+function layDash(){
+  $$('#view .pstack').forEach(function(stack){
+    $$('#view .g.gside .card').forEach(function(c){var h=c.querySelector('h3');if(h&&h.textContent.indexOf(stack.dataset.under)===0)stack.appendChild(c)});
+    if(!stack.children.length)stack.remove()});
+  var side=$('#view .g.gside');if(!side)return;
+  if(dashRO){dashRO.disconnect();dashRO.observe(side.children[1]);[].forEach.call(side.children[1].children,function(c){dashRO.observe(c)})}
+  requestAnimationFrame(fitDash);
+}
+var _render4=render;render=function(k){_render4(k);if(S.view==='dashboard')layDash()};
+
+/* ---------- emoji → icon set ---------- */
+Object.assign(EMOJI,{'🛒':'salad','🍜':'plate','🍔':'plate','⚡':'bulb','🏢':'briefcase','🛍':'shirt','💆':'scissors','👪':'person','🧍':'person'});
+var ERE=new RegExp('('+Object.keys(EMOJI).join('|')+')\\uFE0F?','g');
+function iconise(root){
+  var w=__doc.createTreeWalker(root,NodeFilter.SHOW_TEXT),list=[],t;while((t=w.nextNode())){ERE.lastIndex=0;if(ERE.test(t.nodeValue))list.push(t)}
+  list.forEach(function(t){var p=t.parentNode;if(!p)return;
+    if(p.closest('option,optgroup,svg,title,textarea')){t.nodeValue=t.nodeValue.replace(ERE,'').replace(/^\s+/,'');return}
+    var s=document.createElement('span');s.innerHTML=esc(t.nodeValue).replace(ERE,function(m,k){return iconSvg(EMOJI[k])});
+    while(s.firstChild)p.insertBefore(s.firstChild,t);p.removeChild(t)});
+}
+/* money: a ₹ mark on every entry amount, and a little air after the minus sign */
+function money3(root){
+  var w=__doc.createTreeWalker(root,NodeFilter.SHOW_TEXT),t;
+  while((t=w.nextNode())){var p=t.parentNode,v=t.nodeValue,o=v;
+    if(p.matches('.row .am,.rec-row .amt'))v=v.replace(/^([+−]?)\u202F?(?=\d)/,'$1₹');
+    v=v.replace(/−(?=[₹\d])/g,'−\u202F');
+    if(v!==o)t.nodeValue=v}
+}
+var mo=new MutationObserver(function(){mo.disconnect();iconise($('#app'));money3($('#app'));watch()});
+function watch(){mo.observe($('#app'),{childList:true,subtree:true,characterData:true})}
+
+/* wallet cards: the badges are only the accounts, so they add up to the balance. Invested money goes on its own line. */
+function splitInvested(){
+  $$('#view .wal').forEach(function(card){
+    var box=card.querySelector('.plc');if(!box||card.dataset.wal===INV_ID)return;
+    var chips=[].slice.call(box.children),iv=chips.filter(function(c){return c.classList.contains('iv')});if(!iv.length)return;
+    var tot=chips.filter(function(c){return /^Total/.test(c.textContent)})[0];
+    var line=document.createElement('span');line.className='invline';
+    line.innerHTML='<em>Also invested, held in Investments</em>'+iv.map(function(c){return '<span>'+esc(c.textContent)+'</span>'}).join('')+(tot?'<b>'+esc(tot.textContent.replace(/^Total\s*/,''))+' with investments</b>':'');
+    iv.concat(tot?[tot]:[]).forEach(function(c){c.remove()});
+    box.insertAdjacentElement('afterend',line)});
+}
+var _renderW=render;render=function(k){_renderW(k);if(S.view==='wallets')splitInvested()};
+/* export: nothing is picked until you pick it */
+var exPicked=false;
+document.addEventListener('click',function(ev){
+  if(ev.target.closest('[data-dl]')&&$('[data-exr]')&&!$('[data-exr][aria-pressed="true"]')){ev.stopPropagation();toast('Pick a date range first');return}
+  if(ev.target.closest('[data-exr]')){exPicked=true;var n=$('.exrnote');if(n)n.textContent=n.dataset.full}
+},true);
+function tidy(){
+  if(S.view==='settings'){var pills=$$('#view [data-exr]');if(pills.length&&!exPicked){
+    pills.forEach(function(x){x.setAttribute('aria-pressed','false')});
+    var csv=$('#view [data-dl="CSV"]');if(csv)csv.classList.add('plain');
+    var n=$$('#view .card p.sub').filter(function(p){return /entries in this range/.test(p.textContent)})[0];
+    if(n){n.classList.add('exrnote');n.dataset.full=n.textContent;n.textContent='Pick a date range to download · financial year runs 1 April to 31 March'}}}
+  var d=$('#view .donut');if(d){var card=d.parentNode;if(!card.querySelector('.dnote')){
+    var sum=$$('#view .donut ~ .legend span').reduce(function(t,x){return t+(+x.textContent.replace(/[^\d]/g,'')||0)},0);
+    card.classList.add('donutcard');
+    var note=document.createElement('p');note.className='dnote';note.textContent='Of ₹'+sum.toLocaleString('en-IN')+' everyday spending. One-offs are not in this circle.';card.appendChild(note)}}
+}
+var _renderT=render;render=function(k){_renderT(k);tidy()};
+
+/* tooltips in our own style in place of the browser's grey ones (an emptied title shows nothing) */
+var tt2=document.createElement('div');tt2.className='tt';tt2.setAttribute('role','tooltip');tt2.hidden=true;$('#app').parentNode.appendChild(tt2);
+function tipOf(el){
+  for(;el&&el.nodeType===1&&el.id!=='app';el=el.parentNode){
+    var text=el.getAttribute('title'),st=el.namespaceURI==='http://www.w3.org/2000/svg'?el.querySelector(':scope > title'):null;
+    if(!text&&st)text=st.textContent;
+    if(text){el.setAttribute('data-tip',text);el.setAttribute('aria-label',text);el.setAttribute('title','');if(st)st.textContent=''}
+    if(el.getAttribute('data-tip'))return el;
+  }
+  return null;
+}
+function hideTip(){tt2.hidden=true}
+function showTip(el,x,y){tt2.textContent=el.getAttribute('data-tip');tt2.hidden=false;
+  var w=tt2.offsetWidth,h=tt2.offsetHeight;
+  tt2.style.left=Math.max(8,Math.min(x+14,innerWidth-w-10))+'px';
+  tt2.style.top=Math.max(8,y+16+h>innerHeight-8?y-h-12:y+16)+'px'}
+document.addEventListener('mousemove',function(ev){var el=ev.target.closest('#app')&&tipOf(ev.target);el?showTip(el,ev.clientX,ev.clientY):hideTip()});
+document.addEventListener('focusin',function(ev){var el=ev.target.closest('#app')&&ev.target.matches(':focus-visible')&&tipOf(ev.target);if(el){var r=el.getBoundingClientRect();showTip(el,r.left,r.bottom)}});
+['click','scroll','focusout'].forEach(function(n){document.addEventListener(n,hideTip,true)});
+iconise($('#app'));money3($('#app'));watch();
+
+return function(){mo.disconnect();if(dashRO)dashRO.disconnect();tt2.hidden=true};
+})();
 render();
 return {
   reload:refreshData,
   go:function(v,o){go(v,o)},
   state:function(){return S},
-  destroy:function(){window.removeEventListener('popstate',onPop);__listeners.forEach(function(l){__doc.removeEventListener(l[0],l[1],l[2])});__listeners.length=0;__styles.forEach(function(s){s.remove()});__styles.length=0}
+  destroy:function(){__refineOff();window.removeEventListener('popstate',onPop);__listeners.forEach(function(l){__doc.removeEventListener(l[0],l[1],l[2])});__listeners.length=0;__styles.forEach(function(s){s.remove()});__styles.length=0}
 };
 }

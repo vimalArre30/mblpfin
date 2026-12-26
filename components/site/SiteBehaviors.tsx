@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { setupLedgerDemo } from "./ledgerDemo";
+import { refinePage, sizePhones } from "./refinements";
 
 /**
  * Wires up the public site after each navigation:
@@ -99,6 +100,10 @@ export default function SiteBehaviors() {
       if (t) slot.appendChild(t.content.cloneNode(true));
     });
 
+    // our icons and amount formatting on the drawn pages (not on React-rendered lists)
+    const drawn = main.querySelector<HTMLElement>(".page");
+    if (drawn) refinePage(drawn);
+
     // ledger demo on the home page
     const ledger = setupLedgerDemo(main);
     if (ledger) cleanups.push(ledger);
@@ -171,6 +176,7 @@ export default function SiteBehaviors() {
     const page = main.querySelector<HTMLElement>(".page");
     const sections = page ? qsa<HTMLElement>(":scope > .scr-s", page) : [];
     const fitSec = (sec: HTMLElement) => {
+      if (sec.id === "s-ways") return; // sized by its phones
       sec.classList.remove("tall");
       qsa(".fitscroll", sec).forEach((e) => { e.classList.remove("fitscroll"); e.style.maxHeight = ""; });
       for (let pass = 0; pass < 3; pass++) {
@@ -191,6 +197,7 @@ export default function SiteBehaviors() {
     const check = () => {
       const on = sections.length > 0;
       document.documentElement.classList.toggle("snap", on);
+      sizePhones(main);
       if (!on) return;
       sizeWin();
       sections.forEach(fitSec);

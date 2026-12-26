@@ -803,3 +803,83 @@ html.snap{scroll-padding-top:72px}
 @media (max-height:820px) and (min-width:901px){.mbl-site .page:not(.home) .gl p{-webkit-line-clamp:1}.mbl-site .page:not(.home) .gl a{padding-top:16px;padding-bottom:16px}}
 /* About on phones: keep the first paragraph and the YouTube button */
 @media (max-width:900px){.mbl-site .page[data-route=about] .founder p:not(.lede){display:none}.mbl-site .page[data-route=about] .founder .actions .btn.plain{display:none}}
+
+
+/* ===== UI refinements ===== */
+/* our changes on top of the live landing page */
+.mbl-site{--hand:var(--f)}
+.mbl-site :is(.book,.ruled,.a-led,.lg-card){--hand:var(--font-kalam),"Kalam","Segoe Print",cursive}
+
+/* mic buttons stay round */
+.mbl-site .bigmic,.mbl-site .fab,.mbl-site .mic{flex:0 0 auto;aspect-ratio:1;align-self:center}
+.mbl-site .bigmic{width:74px;height:74px;min-height:74px}
+.mbl-site .fab{align-self:auto}
+
+/* phones: drawn at one real size, then scaled, so the proportions never change */
+.mbl-site .phone .s-body>*{flex-shrink:0}
+.mbl-site .phone .s-body{overflow:hidden}
+.mbl-site .phone .scr{aspect-ratio:9/19}
+.mbl-site .phone .tabbar{margin-top:auto}
+.mbl-site .home #s-ways{height:auto;min-height:var(--avail);overflow:visible}
+.mbl-site .way [data-screen]{display:flex;justify-content:center}
+
+/* our icons in the phone tab bar */
+.mbl-site .tabbar span:before,.mbl-site .tabbar span.on:before{content:none}
+.mbl-site .tabbar svg,.mbl-site .stick svg,.mbl-site .wa-mic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mbl-site .wa-mic{width:13px;height:13px;vertical-align:-2px}
+
+/* underglow only on hover */
+.mbl-site :is(.btn,.mic,.play,.bigmic,.fab,.sbtn,.a-b,.book,.spotcard,.card-v,.mini,.get>div,.lg-card){box-shadow:none}
+.mbl-site :is(.btn,.btn.light,.mic,.play,.app-tabs button,.speak-help button){transition:transform .12s,box-shadow .12s}
+.mbl-site :is(.btn,.btn.light,.mic,.app-tabs button,.speak-help button):is(:hover,:focus-visible){transform:translateY(-2px);box-shadow:4px 4px 0 var(--ink)}
+.mbl-site :is(.play,.app-tabs button[aria-selected=true]):is(:hover,:focus-visible){transform:translateY(-2px);box-shadow:4px 4px 0 rgba(15,31,87,.35)}
+.mbl-site .btn:active,.mbl-site .mic:active{transform:none;box-shadow:none}
+
+/* sticky notes: folded corner, floating */
+.mbl-site :is(.stick,.a-note){position:relative;border:0;box-shadow:none;padding-bottom:20px;
+  background:linear-gradient(315deg,transparent 16px,var(--note) 16.5px);
+  filter:drop-shadow(0 0 1px #C9AE4F) drop-shadow(5px 8px 6px rgba(15,31,87,.2))}
+.mbl-site :is(.stick,.a-note)::after{content:'';position:absolute;right:0;bottom:0;width:23px;height:23px;
+  background:linear-gradient(315deg,transparent 50%,#EBD58B 50.5%,#FBEDB8);filter:drop-shadow(-1px -1px 2px rgba(15,31,87,.2))}
+
+/* our icons and softer wallet colours */
+.mbl-site svg.mi{width:1.2em;height:1.2em;display:inline-block;vertical-align:-.22em;flex:none}
+.mbl-site svg.mi .a{fill:#0F1F57;stroke:none;opacity:.22}
+.mbl-site svg.mi .l{fill:none;stroke:#0F1F57;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mbl-site .a-led .ic svg.mi{width:22px;height:22px}
+.mbl-site .a-wal>div:nth-child(1){border-left-color:#3E5A8A!important}
+.mbl-site .a-wal>div:nth-child(2){border-left-color:#3F7A66!important}
+.mbl-site .a-wal>div:nth-child(3){border-left-color:#9A5548!important}
+.mbl-site .a-wal>div:nth-child(4){border-left-color:#8A7234!important}
+.mbl-site .a-wal>div:nth-child(5){border-left-color:#7A5C86!important}
+
+/* unreleased screens: blurred, with one banner across the middle */
+.mbl-site .phone .scr>.ribbon~*{filter:blur(2.5px);opacity:.75}
+.mbl-site .phone .scr>.ribbon{position:absolute;z-index:5;left:-25%;right:auto;top:45%;bottom:auto;width:150%;margin:0;padding:13px 0;transform:rotate(-32deg);text-align:center;background:var(--saffron);color:var(--ink);border-block:2px solid var(--ink);font:800 21px/1.2 var(--f);letter-spacing:.02em;box-shadow:0 8px 18px rgba(15,31,87,.25)}
+
+/* "soon" badges sit on the same centre line as their label */
+.mbl-site .way h3 :is(.soon,.live){display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 11px;line-height:1}
+.mbl-site .a-nav span.new{display:inline-flex;align-items:center;gap:6px}
+.mbl-site .a-nav span.new:after{display:inline-flex;align-items:center;height:16px;padding:0 7px;margin:0;line-height:1;vertical-align:baseline}
+
+/* founder photo and social links */
+.mbl-site .card-v .who i.photo{flex:0 0 96px;width:96px;height:96px;background-repeat:no-repeat;background-size:245%;background-position:58% 29%}
+.mbl-site .social{display:flex;gap:12px;margin-top:18px}
+.mbl-site .social a{display:grid;place-content:center;width:46px;height:46px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);transition:transform .12s,box-shadow .12s}
+.mbl-site .social a:is(:hover,:focus-visible){transform:translateY(-2px);box-shadow:4px 4px 0 var(--ink)}
+.mbl-site .social svg{width:22px;height:22px;fill:currentColor}
+
+/* icons span exactly the width of the YouTube button */
+.mbl-site .founder .actions{align-items:flex-start}
+.mbl-site .founder .ytcol{display:flex;flex-direction:column;gap:12px}
+.mbl-site .founder .ytcol .social{margin-top:0}
+.mbl-site .founder .ytcol .social a{flex:1;width:auto}
+.mbl-site .founder .actions>.tlink{display:inline-flex;align-items:center;height:56px}
+@media (max-width:600px){.mbl-site .founder .ytcol{width:100%}}
+
+/* square icons; the YouTube button narrows to their total width (3 x 46 + 2 x 12) */
+.mbl-site .founder .ytcol .social a{flex:0 0 46px;width:46px}
+.mbl-site .founder .ytcol>.btn{width:162px;min-width:0;padding-left:0;padding-right:0;font-size:15px;white-space:nowrap}
+@media (max-width:600px){.mbl-site .founder .ytcol{width:auto}}
+
+.mbl-site .card-v .who a.club{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px}
