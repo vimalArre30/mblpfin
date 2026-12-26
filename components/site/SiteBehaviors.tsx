@@ -15,6 +15,7 @@ import { refinePage, sizePhones } from "./refinements";
  *    only the page itself ever scrolls
  */
 const TOTAL_SPOTS = 1000;
+// last figure seen, shown while a fresh one is fetched on the next visit to a page
 let spotsCache: number | null = null;
 
 const APP_CAPTIONS: Record<string, string> = {
@@ -121,19 +122,18 @@ export default function SiteBehaviors() {
     };
     if (main.querySelector("[data-spots-left]")) {
       if (spotsCache !== null) paintSpots(spotsCache);
-      else {
-        // hide the sample figure until the real one arrives
-        qsa(".spots, .spotcard .big, .spotcard .taken", main).forEach((e) => (e.style.visibility = "hidden"));
-        fetch("/api/public/spots")
-          .then((r) => (r.ok ? r.json() : Promise.reject()))
-          .then((d: { taken: number }) => { spotsCache = d.taken; paintSpots(d.taken); })
-          .catch(() => {
-            // no live number: say it plainly rather than show a made-up one
-            qsa(".spots", main).forEach((e) => { e.innerHTML = "<span>Free for the first 1,000 people</span>"; });
-            qsa(".spotcard .big, .spotcard .taken, .spotcard .bar", main).forEach((e) => (e.style.display = "none"));
-          })
-          .finally(() => qsa(".spots, .spotcard .big, .spotcard .taken", main).forEach((e) => (e.style.visibility = "")));
-      }
+      // hide the sample figure until the real one arrives
+      else qsa(".spots, .spotcard .big, .spotcard .taken", main).forEach((e) => (e.style.visibility = "hidden"));
+      fetch("/api/public/spots", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d: { taken: number }) => { spotsCache = d.taken; paintSpots(d.taken); })
+        .catch(() => {
+          if (spotsCache !== null) return;
+          // no live number: say it plainly rather than show a made-up one
+          qsa(".spots", main).forEach((e) => { e.innerHTML = "<span>Free for the first 1,000 people</span>"; });
+          qsa(".spotcard .big, .spotcard .taken, .spotcard .bar", main).forEach((e) => (e.style.display = "none"));
+        })
+        .finally(() => qsa(".spots, .spotcard .big, .spotcard .taken", main).forEach((e) => (e.style.visibility = "")));
     }
 
     // app tabs on the home page

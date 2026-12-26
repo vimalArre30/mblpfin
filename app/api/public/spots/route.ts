@@ -6,9 +6,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  * How many of the 1,000 free spots are taken: every signed-up user counts,
  * including people who joined before the free offer. Returns only a number,
- * nothing about any user. Cached at the edge for a minute.
+ * nothing about any user. Never cached, so a reload shows the current figure.
  */
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -19,7 +19,7 @@ export async function GET() {
     if (error || count === null) throw error ?? new Error("no count");
     return NextResponse.json(
       { taken: count, total: 1000 },
-      { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
+      { headers: { "Cache-Control": "no-store" } }
     );
   } catch {
     // The page keeps its sample figure hidden-then-restored; a failure just leaves it as is.
