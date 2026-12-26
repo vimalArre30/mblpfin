@@ -448,6 +448,6 @@ html:has(.mbl),body:has(.mbl){overflow:hidden}
 .mbl .row .am.adj{color:#8A5A00}
 
 /* waiting on the server */
-.mbl button[aria-busy="true"]{cursor:progress}
+.mbl button[aria-busy="true"]{cursor:progress;opacity:.8}
 .mbl button[aria-busy="true"]::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:2px;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
