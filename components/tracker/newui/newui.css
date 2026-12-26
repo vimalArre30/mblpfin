@@ -200,7 +200,7 @@
 .mbl .cgrp h4{font-size:13.5px;font-weight:700;color:var(--grey);margin-bottom:6px;display:flex;justify-content:space-between}
 .mbl .chips{display:flex;flex-wrap:wrap;gap:6px}
 .mbl .dz{border:2px solid var(--red);border-radius:14px;padding:16px;background:#fff}
-.mbl .dz h3{color:var(--red)}
+.mbl .dz h3{color:var(--red);font-weight:800}
 .mbl .inv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .mbl .inv:last-child{border-bottom:0}
 .mbl .layer{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(15,31,87,.45);padding:20px}
@@ -442,3 +442,11 @@ html:has(.mbl),body:has(.mbl){overflow:hidden}
 
 /* phones: a wide chart swipes inside its card instead of widening the page */
 .mbl .g>*{min-width:0}
+
+/* an adjustment is neither spending nor income, so it is not red (amber, like its tag) */
+.mbl .row .am.adj{color:#8A5A00}
+
+/* waiting on the server */
+.mbl button[aria-busy="true"]{cursor:progress}
+.mbl button[aria-busy="true"]::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:2px;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}

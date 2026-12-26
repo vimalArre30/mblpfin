@@ -896,3 +896,8 @@ html.snap{scroll-padding-top:72px}
 /* log-in card: plain paper, without ruled or margin lines */
 .mbl-site .lg-card{--m:12px;background:#fdfeff;padding:32px 32px 28px 40px}
 @media (max-width:480px){.mbl-site .lg-card{padding:26px 16px 22px 26px}}
+
+/* sign-in and onboarding buttons while waiting on the server */
+.mbl-site .lg-card .btn[aria-busy="true"]{opacity:.8;cursor:progress}
+.mbl-site .lg-card .btn[aria-busy="true"]::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:8px;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lgspin .7s linear infinite}
+@keyframes lgspin{to{transform:rotate(360deg)}}

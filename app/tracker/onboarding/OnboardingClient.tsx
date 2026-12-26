@@ -157,7 +157,7 @@ export default function OnboardingClient({
               <p id="obUserHelp" className={`lg-help${usernameHelpClass}`}>{usernameHelp}</p>
             </div>
             <p className={`lg-err${error ? " on" : ""}`} role="alert">{error}</p>
-            <button className="btn" type="submit" disabled={!canSubmit}>
+            <button className="btn" type="submit" disabled={!canSubmit} aria-busy={submitting}>
               {submitting ? "Saving…" : "Start tracking"}
             </button>
             <p className="lg-fine">

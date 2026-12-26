@@ -225,7 +225,7 @@ export default function LoginPage() {
                 </div>
               </div>
               <p className={`lg-err${phoneError ? " on" : ""}`} role="alert">{phoneError}</p>
-              <button className="btn" type="submit" disabled={phoneStatus === "sending"}>
+              <button className="btn" type="submit" disabled={phoneStatus === "sending"} aria-busy={phoneStatus === "sending"}>
                 {phoneStatus === "sending" ? "Sending…" : "Send code"}
               </button>
               <p className="lg-fine">
@@ -264,7 +264,7 @@ export default function LoginPage() {
                 </div>
               </div>
               <p className={`lg-err${otpError || phoneError ? " on" : ""}`} role="alert">{otpError || phoneError}</p>
-              <button className="btn" type="button" disabled={otp.length !== 6 || phoneStatus === "verifying"} onClick={() => verifyOtp(otp)}>
+              <button className="btn" type="button" disabled={otp.length !== 6 || phoneStatus === "verifying"} aria-busy={phoneStatus === "verifying"} onClick={() => verifyOtp(otp)}>
                 {phoneStatus === "verifying" ? "Checking…" : "Verify and continue"}
               </button>
               <p className="lg-resend">
