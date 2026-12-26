@@ -21,28 +21,34 @@ const WALLETS: Array<[RegExp, string]> = [
   [/hdfc/i, "HDFC"], [/sbi/i, "SBI"], [/icici/i, "ICICI"], [/axis/i, "Axis"], [/kotak/i, "Kotak"],
   [/credit card|card/i, "Card"], [/upi|gpay|phonepe|paytm/i, "UPI"], [/cash/i, "Cash"], [/saving/i, "Savings"],
 ];
-const MULT: Record<string, number> = { thousand: 1000, k: 1000, lakh: 100000, hundred: 100 };
+const MULT: Record<string, number> = { thousand: 1000, k: 1000, lakh: 100000, lakhs: 100000, crore: 10000000, hundred: 100 };
+/** Same ceiling as an entry in the app. */
+export const DEMO_MAX = 1500000;
+// money coming in, including the common misspelling "recieved"
+const INCOME = /\bre(?:cei|cie)(?:ve|ved|ving|pt)\b|\brecd\b|salary|stipend|bonus|\bgot\s+(?:paid|back|₹|rs|\d)|credited|earned|refund|cashback|freelance payment/i;
 
 export type ParsedEntry = { amt: number | null; what: string; cat: string; wal: string; type: "e" | "i" | "t" };
 
 export function parseEntry(s: string): ParsedEntry {
   const t = s.replace(/,/g, "").trim();
-  const m = t.match(/(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(k|thousand|lakh|hundred)?\b/i);
+  const m = t.match(/(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)\s*(k|thousand|lakhs|lakh|crore|hundred)?\b/i);
   const amt = m ? Math.round(parseFloat(m[1]) * (m[2] ? MULT[m[2].toLowerCase()] : 1)) : null;
-  const inc = /receiv|salary|got paid|credited|earned|refund|freelance payment/i.test(t);
+  const inc = INCOME.test(t);
   const tr = /\btransfer|moved?\b/i.test(t);
   let cat = "Other";
   for (const [re, name] of CATS) if (re.test(t)) { cat = name; break; }
   if (tr) cat = "Transfer";
+  else if (inc && cat === "Other") cat = "Income";
   const w: string[] = [];
   WALLETS.forEach(([re, name]) => { if (re.test(t) && !w.includes(name)) w.push(name); });
   let what = t
     .replace(m ? m[0] : "", "")
-    .replace(/\b(paid|spent|spend|for|on|from|in|to|via|using|with|received|got|my|the|a|rs|rupees|account|wallet|card|credit|cash|upi|hdfc|sbi|icici|axis|kotak|gpay|phonepe|paytm|yesterday|today|transfer|moved?)\b/gi, " ")
+    .replace(/\b(i|received|recieved|paid|spent|spend|for|on|from|in|to|via|using|with|received|got|my|the|a|rs|rupees|account|wallet|card|credit|cash|upi|hdfc|sbi|icici|axis|kotak|gpay|phonepe|paytm|yesterday|today|transfer|moved?)\b/gi, " ")
     .replace(/[₹]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!what) what = cat;
+  if (inc) what = what.replace(/\b(back|paid|got)\b/gi, "").trim();
+  if (!what) what = inc ? "Money received" : cat;
   what = what.charAt(0).toUpperCase() + what.slice(1);
   return { amt, what, cat, wal: w.length ? w.join(" to ") : "Cash", type: tr ? "t" : inc ? "i" : "e" };
 }
@@ -67,6 +73,7 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
   const write = (s: string) => {
     const r = parseEntry(s);
     if (!r.amt) { status.textContent = "No amount heard. Try something like “auto 120 cash”."; return; }
+    if (r.amt > DEMO_MAX) { status.textContent = `Entries can be up to ₹${fmt(DEMO_MAX)}. Try a smaller amount.`; return; }
     const li = document.createElement("li");
     li.className = "line new";
     const d = new Date();
@@ -75,7 +82,7 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
     const sw = document.createElement("span"); sw.className = "w"; sw.textContent = r.what;
     [r.cat, r.wal].forEach((x) => { const i = document.createElement("i"); i.textContent = x; sw.appendChild(i); });
     const sa = document.createElement("span"); sa.className = "a";
-    sa.textContent = (r.type === "i" ? "+" : r.type === "t" ? "⇄ " : "−") + fmt(r.amt);
+    sa.textContent = (r.type === "i" ? "+ " : r.type === "t" ? "⇄ " : "− ") + "₹" + fmt(r.amt);
     if (r.type === "i") sa.classList.add("in");
     if (r.type === "t") sa.style.color = "var(--blue)";
     li.append(sd, sw, sa);
