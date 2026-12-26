@@ -38,6 +38,14 @@ fresh();
 var PEND={},DELQ={};
 /* a button that is waiting on the server: locked, with a spinner */
 /* a choice inside a form only marks the button: redrawing the form made it jump */
+/* something is missing: bring that field into view and put the cursor in it */
+function need(err,msg,input){$(err).textContent=msg;var x=$(input);if(x)x.focus()}
+function showMissing(L){var sb=L.querySelector('.sb'),bad=sb&&sb.querySelector('.bad,.err:not(:empty)');if(!bad)return;
+  var field=bad.closest('.field')||bad,x=field.querySelector('input,select,textarea');
+  sb.scrollTop+=field.getBoundingClientRect().top-sb.getBoundingClientRect().top-16;if(x)x.focus({preventScroll:true})}
+/* and drop the red mark once that field has been filled in */
+function fixed(el){var f=el&&el.closest&&el.closest('.field');if(!f)return;$$('.bad',f).forEach(function(x){x.classList.remove('bad')});$$('.err',f).forEach(function(x){x.textContent=''})}
+['input','change'].forEach(function(n){document.addEventListener(n,function(ev){if(ev.target.closest&&ev.target.closest('#layer'))fixed(ev.target)})});
 function pressOne(b,sel){$$('#layer '+sel).forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})}
 function busy(b,on){b.disabled=on;on?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy')}
 function errMsg(err){return (err&&err.message)||'Couldn’t save. Check your connection and try again.'}
@@ -255,6 +263,7 @@ function openSheet(html){var L=$('#layer'),old=L.classList.contains('open')&&L.q
   var now=L.querySelector('#shTitle');
   // the same form again, with no error to show: stay put instead of jumping to the first field
   if(old&&now&&now.textContent===title&&!L.querySelector('.err,.bad')){var keep=function(){var sb=L.querySelector('.sb');if(sb)sb.scrollTop=top};keep();queueMicrotask(keep);setTimeout(function(){keep();var k=key&&L.querySelector(key);if(k)k.focus({preventScroll:true})},30);return}
+  if(L.querySelector('.sb .bad,.sb .err:not(:empty)')){queueMicrotask(function(){showMissing(L)});return}
   var f=L.querySelector('input:not([disabled]),button.x');setTimeout(function(){(L.querySelector('[data-autofocus]')||f||L).focus()},30)}
 function closeSheet(){var L=$('#layer');L.classList.remove('open');L.innerHTML='';if(lastFocus&&document.body.contains(lastFocus))lastFocus.focus()}
 document.addEventListener('click',function(e){if(e.target&&e.target.id==='layer')closeSheet()});
@@ -385,7 +394,7 @@ document.addEventListener('click',function(ev){
   if(d.recsw){var r=S.rec.filter(function(x){return x.id===d.recsw})[0];r.on=!r.on;render(true);Promise.resolve(API.setRecurring(r.sid,r.on)).then(function(){API.reload()},function(err){r.on=!r.on;render(true);toast(errMsg(err))});toast(r.on?r.desc+' resumed':r.desc+' paused');return}
   if(d.addrec!==undefined){addRec();return}
   if(d.rtype){$$('[data-rtype]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});var rc=$('#rCat');if(rc)rc.innerHTML='<option value="">Choose…</option>'+catOptions(d.rtype,'');return}
-  if(b.id==='rSave'){var rd=$('#rDesc').value.trim(),ra=parseFloat($('#rAmt').value.replace(/[,₹\s]/g,''));if(!rd||!(ra>0)){$('#rErr').textContent='Add a name and an amount above ₹0.';return}var day=+$('#rDay').value,rt=($$('[data-rtype]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{rtype:'e'}}).dataset.rtype,rc=$('#rCat').value;if(!rc){$('#rErr').textContent='Choose a category.';return}busy(b,true);Promise.resolve(API.addRecurring({desc:rd,amt:ra,wal:$('#rWal').value,day:day,type:rt,cat:rc})).then(function(){closeSheet();toast('Recurring entry added');API.reload()},function(err){busy(b,false);$('#rErr').textContent=errMsg(err)});return}
+  if(b.id==='rSave'){var rd=$('#rDesc').value.trim(),ra=parseFloat($('#rAmt').value.replace(/[,₹\s]/g,''));if(!rd||!(ra>0)){need('#rErr','Add a name and an amount above ₹0.',rd?'#rAmt':'#rDesc');return}var day=+$('#rDay').value,rt=($$('[data-rtype]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{rtype:'e'}}).dataset.rtype,rc=$('#rCat').value;if(!rc){need('#rErr','Choose a category.','#rCat');return}busy(b,true);Promise.resolve(API.addRecurring({desc:rd,amt:ra,wal:$('#rWal').value,day:day,type:rt,cat:rc})).then(function(){closeSheet();toast('Recurring entry added');API.reload()},function(err){busy(b,false);$('#rErr').textContent=errMsg(err)});return}
   if(d.excl!==undefined){S.ana.excl=!S.ana.excl;render(true);return}
   if(d.sec){S.setSec=d.sec;render(true);var cur=$('.set nav [aria-current=true]');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest',inline:'center'});return}
   if(d.saveprof!==undefined){var nm=$('#pName').value.trim();if(!nm){toast('Display name can’t be empty');return}var un=$('#pUser').value.trim();busy(b,true);Promise.resolve(API.saveProfile({name:nm,username:un})).then(function(){S.profile.name=nm;S.profile.user=un;toast('Profile saved');render(true)},function(err){busy(b,false);toast(errMsg(err))});return}
@@ -399,14 +408,14 @@ document.addEventListener('click',function(ev){
   if(d.editwal!==undefined){newWallet(true);return}
   if(d.nwg){$$('[data-nwg]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});return}
   if(d.nwe){$$('[data-nwe]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});return}
-  if(b.id==='ncSave'){var cn=$('#ncName').value.trim();if(!cn){$('#ncErr').textContent='Give the category a name.';return}if(CATMAP[cn]){$('#ncErr').textContent='That category already exists.';return}busy(b,true);Promise.resolve(API.addCategory({name:cn,icon:$('#ncIcon').value.trim()||null,type:$('#ncType').value})).then(function(){closeSheet();toast('Category added: '+cn);API.reload()},function(err){busy(b,false);$('#ncErr').textContent=errMsg(err)});return}
-  if(b.id==='nlSave'){var ln=$('#nlName').value.trim();if(!ln){$('#nlErr').textContent='Give the label a name.';return}busy(b,true);Promise.resolve(API.addLabel({name:ln})).then(function(){closeSheet();toast('Label added: '+ln);API.reload()},function(err){busy(b,false);$('#nlErr').textContent=errMsg(err)});return}
+  if(b.id==='ncSave'){var cn=$('#ncName').value.trim();if(!cn){need('#ncErr','Give the category a name.','#ncName');return}if(CATMAP[cn]){need('#ncErr','That category already exists.','#ncName');return}busy(b,true);Promise.resolve(API.addCategory({name:cn,icon:$('#ncIcon').value.trim()||null,type:$('#ncType').value})).then(function(){closeSheet();toast('Category added: '+cn);API.reload()},function(err){busy(b,false);$('#ncErr').textContent=errMsg(err)});return}
+  if(b.id==='nlSave'){var ln=$('#nlName').value.trim();if(!ln){need('#nlErr','Give the label a name.','#nlName');return}busy(b,true);Promise.resolve(API.addLabel({name:ln})).then(function(){closeSheet();toast('Label added: '+ln);API.reload()},function(err){busy(b,false);$('#nlErr').textContent=errMsg(err)});return}
   if(d.newacct!==undefined){acctSheet(null);return}
   if(d.editacct){acctSheet(d.editacct);return}
   if(d.nak){$$('[data-nak]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});return}
-  if(b.id==='naSave'){var an=$('#naName').value.trim();if(!an){$('#naErr').textContent='Give the account a name.';return}var ak=($$('[data-nak]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{nak:'bank'}}).dataset.nak;busy(b,true);Promise.resolve(API.saveAccount({pid:d.pid||null,name:an,kind:ak,note:$('#naNote').value.trim()})).then(function(){closeSheet();toast(d.pid?'Account saved':'Account added: '+an);API.reload()},function(err){busy(b,false);$('#naErr').textContent=errMsg(err)});return}
+  if(b.id==='naSave'){var an=$('#naName').value.trim();if(!an){need('#naErr','Give the account a name.','#naName');return}var ak=($$('[data-nak]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{nak:'bank'}}).dataset.nak;busy(b,true);Promise.resolve(API.saveAccount({pid:d.pid||null,name:an,kind:ak,note:$('#naNote').value.trim()})).then(function(){closeSheet();toast(d.pid?'Account saved':'Account added: '+an);API.reload()},function(err){busy(b,false);$('#naErr').textContent=errMsg(err)});return}
   if(b.id==='nwPerson'){b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true');return}
-  if(b.id==='nwSave'){var nn=$('#nwName').value.trim();if(!nn){$('#nwErr').textContent='Give the wallet a name.';return}var g=($$('[data-nwg]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwg||'everyday',em=($$('[data-nwe]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwe||'💰',bal=parseFloat((($('#nwBal')||{}).value||'').replace(/[,₹\s]/g,''))||0;
+  if(b.id==='nwSave'){var nn=$('#nwName').value.trim();if(!nn){need('#nwErr','Give the wallet a name.','#nwName');return}var g=($$('[data-nwg]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwg||'everyday',em=($$('[data-nwe]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwe||'💰',bal=parseFloat((($('#nwBal')||{}).value||'').replace(/[,₹\s]/g,''))||0;
     var acc={home:($('#nwHome')||{}).value||null,upi:($('#nwUpi')||{}).value||null,cash:($('#nwCash')||{}).value||null};busy(b,true);
     Promise.resolve(API.saveWallet({id:d.editWal?S.wid:null,name:nn,g:g,e:em,opening:d.editWal?0:bal,acc:acc,person:($('#nwPerson')||{getAttribute:function(){return 'false'}}).getAttribute('aria-checked')==='true'})).then(function(){closeSheet();if(!d.editWal)go('wallets');toast(d.editWal?'Wallet saved':'Wallet created: '+nn);API.reload()},function(err){busy(b,false);$('#nwErr').textContent=errMsg(err)});return}
   if(d.cancelpro!==undefined){cancelPro();return}
@@ -414,7 +423,7 @@ document.addEventListener('click',function(ev){
   if(b.id==='delGo'){busy(b,true);API.deleteAccount();return}
   // form controls
   if(d.t&&F){readForm();F.type=d.t;if(d.t!=='e')F.kind=null;F.cat='';drawForm();return}
-  if(d.rc&&F){readForm();F.cat=d.rc;var fc=$('#fCat');if(fc)fc.value=d.rc;pressOne(b,'[data-rc]');return}
+  if(d.rc&&F){readForm();F.cat=d.rc;var fc=$('#fCat');if(fc){fc.value=d.rc;fixed(fc)}pressOne(b,'[data-rc]');return}
   if(d.kind&&F){readForm();F.kind=F.kind===d.kind?null:d.kind;pressOne(F.kind?b:null,'[data-kind]');return}
   if(d.via&&F){readForm();F.via=d.via;pressOne(b,'[data-via]');return}
   if(b.id==='fRec'){readForm();F.rec=!F.rec;b.setAttribute('aria-checked',String(F.rec));return}
