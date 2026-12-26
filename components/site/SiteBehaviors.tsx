@@ -61,7 +61,13 @@ export default function SiteBehaviors() {
       if (!href.startsWith("/") || href.startsWith("//")) return;
       e.preventDefault();
       menu(false);
-      router.push(href);
+      // A new page starts at the top. Next's own scroll step focuses the new page,
+      // which leaves a tall one (log in) halfway down, so it is turned off here.
+      if (href.includes("#")) { router.push(href); return; }
+      // snapping is dropped before leaving, or the browser holds on to the footer
+      if (href !== window.location.pathname) document.documentElement.classList.remove("snap");
+      window.scrollTo({ top: 0, behavior: "instant" });
+      router.push(href, { scroll: false });
     };
     btn?.addEventListener("click", onBtn);
     document.addEventListener("keydown", onKey);

@@ -54,8 +54,8 @@ export default function LoginPage() {
   }, [cooldown]);
 
   useEffect(() => {
-    if (otpStep === "otp") boxes.current[0]?.focus();
-    else phoneRef.current?.focus();
+    if (otpStep === "otp") boxes.current[0]?.focus({ preventScroll: true });
+    else phoneRef.current?.focus({ preventScroll: true });
   }, [otpStep]);
 
   async function sendOtp() {
@@ -179,10 +179,6 @@ export default function LoginPage() {
       <div className="wrap lg-grid">
         <AuthSide />
         <div className="lg-card" aria-live="polite">
-          <div className="lg-tab">
-            <span>{otpStep === "phone" ? "Step 1 of 2" : "Step 2 of 2"}</span>
-            <span>mblpfin.com</span>
-          </div>
 
           {otpStep === "phone" && (
             <form

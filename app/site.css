@@ -886,3 +886,10 @@ html.snap{scroll-padding-top:72px}
 
 /* only the page scrolls: nothing inside a section has its own scrollbar */
 .mbl-site .winfit{flex:none;height:auto;overflow:visible}
+
+/* a button that cannot be pressed has no underglow */
+.mbl-site .btn.btn:disabled{box-shadow:none!important;transform:none!important}
+
+/* log-in card: plain paper, without ruled or margin lines */
+.mbl-site .lg-card{--m:12px;background:#fdfeff;padding:32px 32px 28px 40px}
+@media (max-width:480px){.mbl-site .lg-card{padding:26px 16px 22px 26px}}
