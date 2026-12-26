@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { Playfair_Display, Inter, Bricolage_Grotesque, Kalam } from "next/font/google";
 import "./globals.css";
 import "./site.css";
-import { BRAND } from "@/lib/constants";
+import { BRAND, OG_IMAGE } from "@/lib/constants";
 import {
   organizationSchema,
   personSchema,
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: `${BRAND.url}/images/og-image.jpg`,
+        url: OG_IMAGE,
         width: 1200,
         height: 630,
         alt: "MBL PFin — Track Every Rupee. By Voice.",
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
     title: "MBL PFin — Track Every Rupee. By Voice.",
     description:
       "Voice AI expense tracker built for India. Say it, see it, sorted. Free for the first 1,000 people.",
-    images: [`${BRAND.url}/images/og-image.jpg`],
+    images: [OG_IMAGE],
   },
   robots: {
     index: true,

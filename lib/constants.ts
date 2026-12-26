@@ -282,3 +282,11 @@ export const FOOTER = {
   ],
   copyright: "© 2025 Mr. Bottom Line · MrBottomline.club",
 };
+
+// Picture shown when a link is shared. Taken from the deployment's own production
+// domain so staging previews its own copy. A new file name makes chat apps fetch it again.
+export const OG_IMAGE = `${
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : BRAND.url
+}/images/og-mblpfin.jpg`;
