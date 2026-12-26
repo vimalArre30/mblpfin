@@ -883,3 +883,6 @@ html.snap{scroll-padding-top:72px}
 @media (max-width:600px){.mbl-site .founder .ytcol{width:auto}}
 
 .mbl-site .card-v .who a.club{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* only the page scrolls: nothing inside a section has its own scrollbar */
+.mbl-site .winfit{flex:none;height:auto;overflow:visible}

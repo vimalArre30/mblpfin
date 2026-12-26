@@ -11,8 +11,8 @@ import { refinePage, sizePhones } from "./refinements";
  *  - header menu, scroll state and current-page highlight
  *  - phone mockups cloned into [data-screen] slots
  *  - the "try it" ledger demo, the app tabs and the free-spots counter
- *  - one screen per section: snap scrolling, and long lists scroll inside
- *    their own box instead of spilling into the next screen
+ *  - one screen per section with snap scrolling; longer sections grow, so
+ *    only the page itself ever scrolls
  */
 const TOTAL_SPOTS = 1000;
 let spotsCache: number | null = null;
@@ -24,8 +24,6 @@ const APP_CAPTIONS: Record<string, string> = {
   analytics: "Which categories ate your salary, how six months compare, and a short note on what changed.",
   settings: "Your profile, categories and exports, for any date range.",
 };
-
-const LISTS = ".gl,.faq,.facts,.jobs,.tl,.get,.cmp-wrap,.a-scroll,.sits,.soon-grid,.lines,.checks,.gallery,.mini,.steps,ul,ol";
 
 function qsa<T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T[] {
   return Array.from(root.querySelectorAll<T>(sel as never)) as T[];
@@ -137,22 +135,8 @@ export default function SiteBehaviors() {
     const win = fit?.querySelector<HTMLElement>(".win") ?? null;
     const sizeWin = () => {
       if (!fit || !win || !fit.offsetParent) return;
-      const sec = fit.closest<HTMLElement>(".scr-s")!;
-      let used = 0;
-      Array.from(sec.querySelector(".wrap")!.children).forEach((c) => {
-        const el = c as HTMLElement;
-        if (el !== fit && el.offsetParent) {
-          const cs = getComputedStyle(el);
-          used += el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
-        }
-      });
-      const cs = getComputedStyle(sec);
-      const avail = sec.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - used - 6;
       win.style.zoom = "1";
-      const sc = Math.min(fit.clientWidth / win.offsetWidth, 0.82);
-      win.style.zoom = String(sc);
-      fit.style.height = Math.max(180, Math.floor(avail)) + "px";
-      fit.scrollTop = 0;
+      win.style.zoom = String(Math.min(fit.clientWidth / win.offsetWidth, 0.82));
     };
     qsa<HTMLButtonElement>("[data-tab]", main).forEach((b) => {
       const onTab = () => {
@@ -175,23 +159,10 @@ export default function SiteBehaviors() {
     // one screen per section
     const page = main.querySelector<HTMLElement>(".page");
     const sections = page ? qsa<HTMLElement>(":scope > .scr-s", page) : [];
+    // a section with more than one screen of content simply grows
     const fitSec = (sec: HTMLElement) => {
       if (sec.id === "s-ways") return; // sized by its phones
       sec.classList.remove("tall");
-      qsa(".fitscroll", sec).forEach((e) => { e.classList.remove("fitscroll"); e.style.maxHeight = ""; });
-      for (let pass = 0; pass < 3; pass++) {
-        const over = sec.scrollHeight - sec.clientHeight;
-        if (over <= 2) return;
-        let best: HTMLElement | null = null, bh = 0;
-        qsa(LISTS, sec).forEach((e) => {
-          if (!e.offsetParent || e.closest(".winfit") || e.closest(".phone") || e.closest(".fitscroll")) return;
-          const h = e.offsetHeight;
-          if (h > bh && h - over > 120) { best = e; bh = h; }
-        });
-        if (!best) break;
-        (best as HTMLElement).classList.add("fitscroll");
-        (best as HTMLElement).style.maxHeight = bh - over - 4 + "px";
-      }
       if (sec.scrollHeight > sec.clientHeight + 2) sec.classList.add("tall");
     };
     const check = () => {
