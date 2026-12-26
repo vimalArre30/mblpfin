@@ -5,25 +5,26 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { track } from "@/lib/analytics/track";
 import { safeNextPath } from "@/lib/auth-redirect";
+import AuthSide from "@/components/site/AuthSide";
+
+// Log in / sign up, in the new public-site design (SiteChrome adds the header
+// and footer). The sign-in logic is unchanged: Supabase phone OTP → seed-user →
+// onboarding for new accounts, dashboard (or ?next=) for everyone else.
 
 type OtpStep = "phone" | "otp";
 type PhoneStatus = "idle" | "sending" | "sent" | "verifying";
 
 const COUNTRY_CODES = [
-  { label: "🇮🇳 +91",  value: "+91"  },
-  { label: "🇺🇸 +1",   value: "+1"   },
-  { label: "🇸🇬 +65",  value: "+65"  },
+  { label: "🇮🇳 +91", value: "+91" },
+  { label: "🇺🇸 +1", value: "+1" },
+  { label: "🇸🇬 +65", value: "+65" },
   { label: "🇦🇪 +971", value: "+971" },
-  { label: "🇲🇾 +60",  value: "+60"  },
-  { label: "🇦🇺 +61",  value: "+61"  },
-  { label: "🇬🇧 +44",  value: "+44"  },
+  { label: "🇲🇾 +60", value: "+60" },
+  { label: "🇦🇺 +61", value: "+61" },
+  { label: "🇬🇧 +44", value: "+44" },
 ];
 
-const INPUT =
-  "w-full bg-white/10 border border-white/15 rounded-lg px-4 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition disabled:opacity-60";
-
-const BTN_PRIMARY =
-  "w-full bg-white text-navy-dark font-semibold text-sm rounded-lg py-2.5 hover:bg-white/90 disabled:opacity-50 disabled:cursor-not-allowed transition";
+const EMPTY = ["", "", "", "", "", ""];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,89 +32,85 @@ export default function LoginPage() {
 
   const [countryCode, setCountryCode] = useState("+91");
   const [localNumber, setLocalNumber] = useState("");
-  const [otp, setOtp] = useState("");
+  const [digits, setDigits] = useState<string[]>(EMPTY);
   const [otpStep, setOtpStep] = useState<OtpStep>("phone");
   const [phoneStatus, setPhoneStatus] = useState<PhoneStatus>("idle");
   const [phoneError, setPhoneError] = useState("");
-  const [otpSentMessage, setOtpSentMessage] = useState<string | null>(null);
-  const [phoneResendCooldown, setPhoneResendCooldown] = useState(0);
+  const [otpError, setOtpError] = useState("");
+  const [masked, setMasked] = useState("");
+  const [cooldown, setCooldown] = useState(0);
 
-  const phoneOtpRef = useRef<HTMLInputElement>(null);
+  const boxes = useRef<Array<HTMLInputElement | null>>([]);
+  const phoneRef = useRef<HTMLInputElement>(null);
 
-  // Combined phone used for all Supabase calls
   const phone = countryCode + localNumber.trim();
+  const isValidPhone = /^\+[1-9]\d{7,14}$/.test(phone);
+  const otp = digits.join("");
 
   useEffect(() => {
-    if (phoneResendCooldown <= 0) return;
-    const t = setTimeout(() => setPhoneResendCooldown((c) => c - 1), 1000);
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
-  }, [phoneResendCooldown]);
+  }, [cooldown]);
 
   useEffect(() => {
-    if (otpStep === "otp") phoneOtpRef.current?.focus();
+    if (otpStep === "otp") boxes.current[0]?.focus();
+    else phoneRef.current?.focus();
   }, [otpStep]);
 
-  const isValidPhone = /^\+[1-9]\d{7,14}$/.test(phone);
-
-  async function handleSendOtp() {
+  async function sendOtp() {
     if (!isValidPhone) {
-      setPhoneError("Enter a valid local number (digits only, no country code).");
+      setPhoneError("Enter your number without the country code, digits only.");
       return;
     }
     setPhoneError("");
+    setOtpError("");
     setPhoneStatus("sending");
     try {
       const { error } = await supabase.auth.signInWithOtp({ phone });
-      if (error) { setPhoneError(error.message); setPhoneStatus("idle"); return; }
-      const masked =
-        phone.length > 4
-          ? phone.slice(0, 3) + "X".repeat(phone.length - 7) + phone.slice(-4)
-          : phone;
+      if (error) {
+        setPhoneError(error.message);
+        setPhoneStatus(otpStep === "otp" ? "sent" : "idle");
+        return;
+      }
+      const local = localNumber.trim();
+      setMasked(`${countryCode} ${local.slice(0, 2)}${"X".repeat(Math.max(local.length - 6, 0))}${local.slice(-4)}`);
       track("otp_requested", { method: "phone" });
-      setOtpSentMessage(`OTP sent to ${masked}`);
+      setDigits(EMPTY);
       setOtpStep("otp");
       setPhoneStatus("sent");
-      setPhoneResendCooldown(30);
+      setCooldown(30);
     } catch (err: unknown) {
-      setPhoneError(err instanceof Error ? err.message : "Failed to send OTP.");
+      setPhoneError(err instanceof Error ? err.message : "Couldn’t send the code. Try again.");
       setPhoneStatus("idle");
     }
   }
 
-  async function handleVerifyOtp(code?: string) {
-    const token = (code ?? otp).trim();
-    if (token.length !== 6) return;
-    setPhoneError("");
+  async function verifyOtp(code: string) {
+    if (code.length !== 6 || phoneStatus === "verifying") return;
+    setOtpError("");
     setPhoneStatus("verifying");
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
-        phone,
-        token,
-        type: "sms",
-      });
+      const { data, error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
       if (error) {
         const msg = error.message.toLowerCase();
-        track("otp_failed", { error_type: msg.includes("expired") ? "expired" : "invalid" });
-        setPhoneError(
-          msg.includes("expired")
-            ? "Code expired — tap Resend"
-            : "Incorrect code — please try again"
-        );
-        setOtp("");
+        const expired = msg.includes("expired");
+        track("otp_failed", { error_type: expired ? "expired" : "invalid" });
+        setOtpError(expired ? "That code has expired. Tap Resend code for a new one." : "That code doesn’t match. Check the SMS and try again.");
+        setDigits(EMPTY);
         setPhoneStatus("sent");
+        boxes.current[0]?.focus();
         return;
       }
       if (data.user && data.session) {
         await fetch("/api/tracker/seed-user", { method: "POST" });
-        // Check onboarding status — send new users directly to onboarding
-        // instead of bouncing through dashboard first.
+        // New users go straight to onboarding instead of bouncing via the dashboard.
         const { data: profile } = await supabase
           .from("user_profiles")
           .select("name, username")
           .eq("user_id", data.user.id)
           .single();
-        const isOnboarded =
-          !!profile?.name?.trim() && !!profile?.username?.trim();
+        const isOnboarded = !!profile?.name?.trim() && !!profile?.username?.trim();
         // GA4: a user who has not onboarded yet is a brand-new account → sign_up
         // (once per user, guarded in localStorage); everyone else → login.
         if (isOnboarded) {
@@ -129,182 +126,163 @@ export default function LoginPage() {
           }
           track(alreadyCounted ? "login" : "sign_up", { method: "phone_otp" });
         }
-        // Honour ?next= (e.g. /pro when checkout bounced an anonymous user here).
-        const next = safeNextPath(
-          new URLSearchParams(window.location.search).get("next")
-        );
+        const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
         if (isOnboarded) {
           router.push(next ?? "/tracker/dashboard");
         } else {
-          router.push(
-            next
-              ? `/tracker/onboarding?next=${encodeURIComponent(next)}`
-              : "/tracker/onboarding"
-          );
+          router.push(next ? `/tracker/onboarding?next=${encodeURIComponent(next)}` : "/tracker/onboarding");
         }
         router.refresh();
       }
     } catch (err: unknown) {
-      setPhoneError(err instanceof Error ? err.message : "Verification failed.");
+      setOtpError(err instanceof Error ? err.message : "Verification failed. Try again.");
       setPhoneStatus("sent");
     }
   }
 
-  function handlePhoneOtpChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value.replace(/\D/g, "").slice(0, 6);
-    setOtp(val);
-    if (val.length === 6) handleVerifyOtp(val);
+  function setDigit(i: number, raw: string) {
+    const v = raw.replace(/\D/g, "");
+    const next = [...digits];
+    if (v.length > 1) {
+      // pasted or SMS-autofilled code: spread it across the boxes
+      v.slice(0, 6 - i).split("").forEach((d, k) => (next[i + k] = d));
+      boxes.current[Math.min(i + v.length, 5)]?.focus();
+    } else {
+      next[i] = v;
+      if (v && i < 5) boxes.current[i + 1]?.focus();
+    }
+    setDigits(next);
+    setOtpError("");
+    const code = next.join("");
+    if (code.length === 6) verifyOtp(code);
   }
 
-  function handlePhoneResend() {
-    setOtp("");
+  function onBoxKey(i: number, e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Backspace" && !digits[i] && i > 0) {
+      const next = [...digits];
+      next[i - 1] = "";
+      setDigits(next);
+      boxes.current[i - 1]?.focus();
+    }
+  }
+
+  function changeNumber() {
+    setDigits(EMPTY);
+    setOtpError("");
     setPhoneError("");
-    setOtpSentMessage(null);
     setOtpStep("phone");
     setPhoneStatus("idle");
   }
 
   return (
-    <div className="min-h-screen bg-navy-dark flex flex-col items-center justify-center px-4">
-      {/* Brand */}
-      <div className="mb-10 text-center">
-        <p className="font-playfair text-2xl font-semibold text-white tracking-tight">
-          MBL PFin
-        </p>
-        <p className="mt-1 text-white/40 text-sm">Track Every Rupee. By Voice.</p>
-      </div>
+    <div className="lgpage">
+      <div className="wrap lg-grid">
+        <AuthSide />
+        <div className="lg-card" aria-live="polite">
+          <div className="lg-tab">
+            <span>{otpStep === "phone" ? "Step 1 of 2" : "Step 2 of 2"}</span>
+            <span>mblpfin.com</span>
+          </div>
 
-      {/* Card */}
-      <div className="w-full max-w-sm bg-white/5 border border-white/10 rounded-2xl px-8 py-10 backdrop-blur-sm">
-        <h1 className="font-playfair text-xl font-semibold text-white mb-1">
-          {otpStep === "phone" ? "Sign in to MBL PFin" : "Enter your OTP"}
-        </h1>
-        <p className="text-white/40 text-sm mb-8">
-          {otpStep === "phone"
-            ? "We'll send a 6-digit code via SMS."
-            : otpSentMessage ?? "Check your messages."}
-        </p>
-
-        {/* Step 1 — phone number */}
-        {otpStep === "phone" && (
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="local-number"
-                className="block text-xs font-medium text-white/50 mb-1.5"
-              >
-                Phone number
-              </label>
-              <div className="flex gap-2">
-                {/* Country code dropdown */}
-                <select
-                  value={countryCode}
-                  onChange={(e) => {
-                    setCountryCode(e.target.value);
-                    setPhoneError("");
-                  }}
-                  className="flex-shrink-0 bg-white/10 border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20 transition [color-scheme:dark]"
-                  aria-label="Country code"
-                >
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Local number */}
-                <input
-                  id="local-number"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  value={localNumber}
-                  onChange={(e) => {
-                    setLocalNumber(e.target.value.replace(/\D/g, ""));
-                    setPhoneError("");
-                  }}
-                  placeholder="9876543210"
-                  className={INPUT}
-                />
+          {otpStep === "phone" && (
+            <form
+              className="lg-step on"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendOtp();
+              }}
+            >
+              <h2>Log in or sign up</h2>
+              <p className="sub">We’ll text you a 6-digit code.</p>
+              <div className="lg-field">
+                <label htmlFor="lgPhone">Phone number</label>
+                <div className="lg-row">
+                  <select
+                    className="lg-cc"
+                    aria-label="Country code"
+                    value={countryCode}
+                    onChange={(e) => {
+                      setCountryCode(e.target.value);
+                      setPhoneError("");
+                    }}
+                  >
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    ref={phoneRef}
+                    className="lg-in"
+                    id="lgPhone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    placeholder="98765 43210"
+                    maxLength={15}
+                    value={localNumber}
+                    onChange={(e) => {
+                      setLocalNumber(e.target.value.replace(/\D/g, ""));
+                      setPhoneError("");
+                    }}
+                  />
+                </div>
               </div>
+              <p className={`lg-err${phoneError ? " on" : ""}`} role="alert">{phoneError}</p>
+              <button className="btn" type="submit" disabled={phoneStatus === "sending"}>
+                {phoneStatus === "sending" ? "Sending…" : "Send code"}
+              </button>
+              <p className="lg-fine">
+                By continuing you agree to our <a href="/privacy">Privacy Policy</a>. We only use your number to log you in.
+              </p>
+            </form>
+          )}
+
+          {otpStep === "otp" && (
+            <div className="lg-step on">
+              <h2>Enter the code</h2>
+              <p className="lg-sent">
+                Sent to <b>{masked}</b>{" "}
+                <button className="lg-link" type="button" onClick={changeNumber}>Change number</button>
+              </p>
+              <div className="lg-field">
+                <label htmlFor="lgO0">6-digit code</label>
+                <div className={`lg-otp${otpError ? " bad" : ""}`}>
+                  {digits.map((d, i) => (
+                    <input
+                      key={i}
+                      id={i === 0 ? "lgO0" : undefined}
+                      ref={(el) => {
+                        boxes.current[i] = el;
+                      }}
+                      inputMode="numeric"
+                      autoComplete={i === 0 ? "one-time-code" : "off"}
+                      maxLength={i === 0 ? 6 : 1}
+                      aria-label={`Digit ${i + 1}`}
+                      value={d}
+                      disabled={phoneStatus === "verifying"}
+                      onChange={(e) => setDigit(i, e.target.value)}
+                      onKeyDown={(e) => onBoxKey(i, e)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <p className={`lg-err${otpError || phoneError ? " on" : ""}`} role="alert">{otpError || phoneError}</p>
+              <button className="btn" type="button" disabled={otp.length !== 6 || phoneStatus === "verifying"} onClick={() => verifyOtp(otp)}>
+                {phoneStatus === "verifying" ? "Checking…" : "Verify and continue"}
+              </button>
+              <p className="lg-resend">
+                {cooldown > 0 ? (
+                  <span>Resend code in {cooldown}s</span>
+                ) : (
+                  <button className="lg-link" type="button" onClick={sendOtp} disabled={phoneStatus === "sending"}>
+                    {phoneStatus === "sending" ? "Sending…" : "Resend code"}
+                  </button>
+                )}
+              </p>
             </div>
-
-            {phoneError && <ErrorBanner>{phoneError}</ErrorBanner>}
-
-            <button
-              type="button"
-              onClick={handleSendOtp}
-              disabled={phoneStatus === "sending"}
-              className={BTN_PRIMARY}
-            >
-              {phoneStatus === "sending" ? "Sending OTP…" : "Send OTP"}
-            </button>
-          </div>
-        )}
-
-        {/* Step 2 — OTP entry */}
-        {otpStep === "otp" && (
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="phone-otp"
-                className="block text-xs font-medium text-white/50 mb-1.5"
-              >
-                6-digit code
-              </label>
-              <input
-                ref={phoneOtpRef}
-                id="phone-otp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={otp}
-                onChange={handlePhoneOtpChange}
-                placeholder="123456"
-                disabled={phoneStatus === "verifying"}
-                className={`${INPUT} text-center tracking-[0.5em] text-base font-mono`}
-              />
-            </div>
-
-            {phoneError && <ErrorBanner>{phoneError}</ErrorBanner>}
-
-            <button
-              type="button"
-              onClick={() => handleVerifyOtp()}
-              disabled={otp.length !== 6 || phoneStatus === "verifying"}
-              className={BTN_PRIMARY}
-            >
-              {phoneStatus === "verifying" ? "Verifying…" : "Verify"}
-            </button>
-
-            <div className="text-center pt-1">
-              {phoneResendCooldown > 0 ? (
-                <p className="text-xs text-white/30">
-                  Resend in {phoneResendCooldown}s
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handlePhoneResend}
-                  className="text-xs text-white/50 underline underline-offset-2 hover:text-white transition"
-                >
-                  Resend OTP
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
-  );
-}
-
-function ErrorBanner({ children }: { children: string }) {
-  return (
-    <p className="text-red-400 text-xs bg-red-400/10 border border-red-400/20 rounded-lg px-3 py-2">
-      {children}
-    </p>
   );
 }

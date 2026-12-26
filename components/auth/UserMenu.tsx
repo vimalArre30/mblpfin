@@ -128,14 +128,6 @@ export default function UserMenu() {
             Tracker dashboard
           </Link>
           <Link
-            href="/pro"
-            className="block px-4 py-2 font-inter text-sm text-body hover:bg-surface-gray hover:text-navy transition-colors"
-            onClick={() => setOpen(false)}
-            role="menuitem"
-          >
-            Pro subscription
-          </Link>
-          <Link
             href="/tracker/settings"
             className="block px-4 py-2 font-inter text-sm text-body hover:bg-surface-gray hover:text-navy transition-colors"
             onClick={() => setOpen(false)}

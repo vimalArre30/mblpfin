@@ -6,6 +6,7 @@
 // back to the real UUIDs, so ids never need to leave this module.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { FREE_FOR_ALL } from "@/lib/tracker/plan";
 
 type Row = Record<string, any>;
 
@@ -291,7 +292,10 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
   const p = (profileRes.data ?? {}) as Row;
   const active = (p.plan === "pro" && (!p.plan_expires_at || new Date(p.plan_expires_at) > new Date())) || p.subscription_status === "active" || p.subscription_status === "cancelling";
   const until = p.plan_expires_at ? new Date(p.plan_expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : "";
-  const plan = active
+  // Free for the first 1,000 people (FREE_FOR_ALL in lib/tracker/plan.ts).
+  const plan = FREE_FOR_ALL
+    ? { label: "Free", line: "Everything unlocked, no limits.", active: true }
+    : active
     ? { label: "Pro", line: p.subscription_status === "cancelling" ? `Cancelled · Pro stays active until ${until}` : until ? `Renews or ends on ${until}` : "Active", active: true }
     : { label: "Free", line: `${p.entry_count ?? 0} of 250 free entries used`, active: false };
   const phone = user.phone ? "+" + user.phone.slice(0, 2) + " ••••• •" + user.phone.slice(-3) : undefined;

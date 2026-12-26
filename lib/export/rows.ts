@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getTotals } from "@/lib/tracker/totals";
-import { getUserPlan, isProActive } from "@/lib/tracker/plan";
+import { getUserPlan, hasFullAccess } from "@/lib/tracker/plan";
 import { dateParam, uuidParam } from "@/lib/tracker/query-params";
 import type { TotalsResponse } from "@/lib/tracker/totals-types";
 
@@ -93,7 +93,7 @@ export async function prepareExport(
   }
 
   const profile = await getUserPlan(supabase, user.id);
-  const isPro = !!profile && isProActive(profile);
+  const isPro = hasFullAccess(profile);
   if (opts.proOnly && !isPro) return fail(403, { error: "pro_required" });
   if (!isPro && from < currentFyStart()) {
     return fail(403, { error: "pro_required", reason: "range_before_current_fy" });

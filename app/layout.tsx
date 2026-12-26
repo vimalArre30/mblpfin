@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { headers } from "next/headers";
-import { Playfair_Display, Inter } from "next/font/google";
+import { Playfair_Display, Inter, Bricolage_Grotesque, Kalam } from "next/font/google";
 import "./globals.css";
+import "./site.css";
 import { BRAND } from "@/lib/constants";
 import {
   organizationSchema,
@@ -11,8 +12,7 @@ import {
 } from "@/lib/seo/schema";
 import { createClient } from "@/lib/supabase/server";
 import { AuthProvider } from "@/components/auth/AuthProvider";
-import Navbar from "@/components/sections/Navbar";
-import SiteFooter from "@/components/SiteFooter";
+import SiteChrome from "@/components/site/SiteChrome";
 import GaTracker from "@/components/analytics/GaTracker";
 import { GOOGLE_ADS_ID, resolveGaTarget } from "@/lib/analytics/config";
 
@@ -27,6 +27,21 @@ const playfair = Playfair_Display({
   weight: ["400", "500", "600", "700", "800", "900"],
 });
 
+// Public site (Dec 2026 redesign) type: Bricolage Grotesque + Kalam for handwritten notes.
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+  display: "swap",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const kalam = Kalam({
+  subsets: ["latin"],
+  variable: "--font-kalam",
+  display: "swap",
+  weight: ["400", "700"],
+});
+
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -34,9 +49,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "MBL PFin — Track Every Rupee. By Voice.",
+  title: "MBL PFin: AI voice expense tracker for India. Say it, see it, sorted.",
   description:
-    "MBL PFin is a voice AI expense tracker for high-agency, financially prudent individuals. Say it out loud — AI logs it instantly. Free plan available. Android app.",
+    "Say “250, chai, cash” and MBL PFin logs it in three seconds. A voice expense tracker built for India: UPI, cash, cards and every bank. Free for the first 1,000 people.",
   metadataBase: new URL(BRAND.url),
   alternates: {
     canonical: BRAND.url,
@@ -50,7 +65,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "MBL PFin — Track Every Rupee. By Voice.",
     description:
-      "Voice AI expense tracker. Say it out loud, AI logs it. Free plan · Android app · Built for high-agency individuals.",
+      "Voice AI expense tracker built for India. Say it, see it, sorted. Free for the first 1,000 people.",
     url: BRAND.url,
     siteName: BRAND.name,
     type: "website",
@@ -67,7 +82,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "MBL PFin — Track Every Rupee. By Voice.",
     description:
-      "Voice AI expense tracker. Say it out loud, AI logs it. Free plan · Android app · Built for high-agency individuals.",
+      "Voice AI expense tracker built for India. Say it, see it, sorted. Free for the first 1,000 people.",
     images: [`${BRAND.url}/images/og-image.jpg`],
   },
   robots: {
@@ -97,7 +112,7 @@ export default async function RootLayout({
   } = await supabase.auth.getUser();
 
   return (
-    <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
+    <html lang="en" className={`${playfair.variable} ${inter.variable} ${bricolage.variable} ${kalam.variable}`}>
       <head>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         {/* Note: per-page canonicals are injected automatically by Next.js
@@ -147,15 +162,14 @@ export default async function RootLayout({
 
         {/* Global app shell:
             - AuthProvider exposes useUser() to every client component below.
-            - Navbar is sticky and present on every route (marketing + tracker).
-            - SiteFooter renders the marketing Footer on content pages and
-              hides itself inside /tracker/* (logged-in product chrome).
+            - SiteChrome renders the new public-site header/footer on the
+              redesigned pages (home, features, writing, log in…) and the
+              existing Navbar + SiteFooter everywhere else, including the
+              logged-in tracker.
             Individual pages should no longer render their own Navbar/Footer. */}
         <GaTracker />
         <AuthProvider initialUser={user}>
-          <Navbar />
-          {children}
-          <SiteFooter />
+          <SiteChrome>{children}</SiteChrome>
         </AuthProvider>
       </body>
     </html>
