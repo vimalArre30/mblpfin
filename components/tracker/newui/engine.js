@@ -218,7 +218,15 @@ document.addEventListener('click',function(ev){if(!ev.target.closest||!ev.target
 
 /* ---------- sheets ---------- */
 var lastFocus=null;
-function openSheet(html){lastFocus=document.activeElement;$('#toast').classList.remove('show');var L=$('#layer');L.innerHTML='<div class="sheet"><div class="handle"></div>'+html+'</div>';L.classList.add('open');var f=L.querySelector('input:not([disabled]),button.x');setTimeout(function(){(L.querySelector('[data-autofocus]')||f||L).focus()},30)}
+// a form redraws itself by reopening its sheet (a badge was picked): keep the reader's place then
+function openSheet(html){var L=$('#layer'),old=L.classList.contains('open')&&L.querySelector('.sb'),was=old&&L.querySelector('#shTitle'),a=document.activeElement,key='';
+  var title=was?was.textContent:null,top=old?old.scrollTop:0;
+  if(old&&a&&L.contains(a)&&a.matches(':focus-visible')){var d=Object.keys(a.dataset)[0];key=a.id?'#'+CSS.escape(a.id):d?'[data-'+d.replace(/[A-Z]/g,'-$&').toLowerCase()+'="'+CSS.escape(a.dataset[d])+'"]':''}
+  if(!old)lastFocus=a;$('#toast').classList.remove('show');L.innerHTML='<div class="sheet"><div class="handle"></div>'+html+'</div>';L.classList.add('open');
+  var now=L.querySelector('#shTitle');
+  // the same form again, with no error to show: stay put instead of jumping to the first field
+  if(old&&now&&now.textContent===title&&!L.querySelector('.err,.bad')){var keep=function(){var sb=L.querySelector('.sb');if(sb)sb.scrollTop=top};keep();setTimeout(function(){keep();var k=key&&L.querySelector(key);if(k)k.focus({preventScroll:true})},30);return}
+  var f=L.querySelector('input:not([disabled]),button.x');setTimeout(function(){(L.querySelector('[data-autofocus]')||f||L).focus()},30)}
 function closeSheet(){var L=$('#layer');L.classList.remove('open');L.innerHTML='';if(lastFocus&&document.body.contains(lastFocus))lastFocus.focus()}
 document.addEventListener('click',function(e){if(e.target&&e.target.id==='layer')closeSheet()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#layer').classList.contains('open'))closeSheet()});
@@ -242,7 +250,7 @@ function drawForm(err){
   '<label class="field"><span>Description</span><input class="inp'+(err.desc?' bad':'')+'" id="fDesc" value="'+esc(F.desc)+'" placeholder="'+(t==='t'?'e.g. Monthly top-up':'e.g. Lunch with a client')+'">'+(err.desc?'<span class="err">'+err.desc+'</span>':'')+'</label>'+
   '<div class="two"><label class="field"><span>Date</span><input class="inp" type="date" id="fDate" value="'+F.date+'" max="'+TODAY+'"></label><label class="field"><span>'+(t==='t'?'From wallet':'Wallet')+'</span><select class="inp" id="fWal">'+walOptions(F.wal)+'</select></label></div>'+
   (t==='t'?'<label class="field"><span>To wallet</span><select class="inp'+(err.to?' bad':'')+'" id="fTo">'+walOptions(F.to)+'</select>'+(err.to?'<span class="err">'+err.to+'</span>':'')+'</label>':
-   '<label class="field"><span>Category</span>'+(t==='e'?'<div class="recent">'+recentCats().map(function(c){return '<button type="button" class="pill" data-rc="'+esc(c)+'" aria-pressed="'+(F.cat===c)+'">'+(CATMAP[c]||{e:'•'}).e+' '+esc(c)+'</button>'}).join('')+'</div>':'')+'<select class="inp'+(err.cat?' bad':'')+'" id="fCat"><option value="">Choose a category</option>'+catOptions(t,F.cat)+'</select>'+(err.cat?'<span class="err">'+err.cat+'</span>':'')+'</label>'+
+   '<div class="field"><span>Category</span>'+(t==='e'?'<div class="recent">'+recentCats().map(function(c){return '<button type="button" class="pill" data-rc="'+esc(c)+'" aria-pressed="'+(F.cat===c)+'">'+(CATMAP[c]||{e:'•'}).e+' '+esc(c)+'</button>'}).join('')+'</div>':'')+'<select class="inp'+(err.cat?' bad':'')+'" id="fCat" aria-label="Category"><option value="">Choose a category</option>'+catOptions(t,F.cat)+'</select>'+(err.cat?'<span class="err">'+err.cat+'</span>':'')+'</div>'+
    (t==='e'?'<div class="field"><span>Spending type</span><div class="opts">'+[['need','Need'],['want','Want'],['oneoff','One-off']].map(function(k){return '<button type="button" class="pill" data-kind="'+k[0]+'" aria-pressed="'+(F.kind===k[0])+'">'+k[1]+'</button>'}).join('')+'</div></div>':''))+
   '<div class="field"><span>Paid via</span><div class="opts">'+VIA.map(function(v){return '<button type="button" class="pill" data-via="'+v+'" aria-pressed="'+(F.via===v)+'">'+v+'</button>'}).join('')+'</div></div>'+
   '<label class="field"><span>Note <span style="font-weight:500;color:var(--grey)">(optional)</span></span><input class="inp" id="fNote" value="'+esc(F.note||'')+'" placeholder="Anything you’ll want to remember"></label>'+
@@ -291,9 +299,9 @@ function parseVoice(s){
 }
 function applyVoice(s){readForm();var v=$('#vText');if(v)v.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>Working it out…</small>';
   Promise.resolve(API.parseVoice(s,F.type==='t'?'transfer':'entry')).then(function(r){if(!r)throw new Error('');readForm();F.voice=true;
-    if(r.type)F.type=r.type;if(r.amt)F.amt=r.amt;if(r.desc)F.desc=r.desc;if(r.note)F.note=r.note;if(r.date&&r.date<=TODAY)F.date=r.date;
+    if(r.type)F.type=r.type;if(r.amt)F.amt=r.amt;if(r.desc)F.desc=r.desc;if(r.note)F.note=r.note;else if(F.voiceNote&&F.note===F.voiceNote)F.note='';F.voiceNote=r.note||'';if(r.date&&r.date<=TODAY)F.date=r.date;
     if(F.type==='t'){if(r.wal)F.wal=r.wal;if(r.to)F.to=r.to;F.cat=''}else{if(r.cat&&CATMAP[r.cat])F.cat=r.cat;if(r.wal)F.wal=r.wal}
-    drawForm();var v2=$('#vText');if(v2)v2.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>Filled in from what you said. Check it, then log it.</small>'},
+    drawForm();var v2=$('#vText');if(v2)v2.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>'+(r.amt?'Filled in from what you said. Check it, then log it.':'Couldn’t find an amount. Fill it in, then log it.')+'</small>'},
    function(err){var v3=$('#vText');if(v3)v3.innerHTML='<span class="heard">“'+esc(s)+'”</span><small>'+esc(errMsg(err)==='Couldn’t save. Check your connection and try again.'?'Couldn’t work that out. Fill it in below.':errMsg(err))+'</small>'})}
 function startVoice(){
   var mic=$('#fMic'),v=$('#vText');
@@ -1451,6 +1459,12 @@ iconise($('#app'));money3($('#app'));watch();
 
 return function(){mo.disconnect();if(dashRO)dashRO.disconnect();tt2.hidden=true};
 })();
+// a button that only changes what a page shows redraws it: stay where the reader was.
+// Opening another page, wallet or settings section still starts at the top.
+var _renderStay=render,shownPage='';
+render=function(keep){var sc=$('#scroll'),y=sc.scrollTop,was=shownPage;_renderStay(keep);
+  shownPage=[S.view,S.view==='wallet'?S.wid:'',S.view==='settings'?S.setSec:''].join('|');
+  if(shownPage===was)sc.scrollTop=y};
 render();
 return {
   reload:refreshData,

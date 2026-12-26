@@ -431,3 +431,11 @@ html:has(.mbl),body:has(.mbl){overflow:hidden}
 .mbl .note::after{content:'';position:absolute;right:0;bottom:0;width:31px;height:31px;
   background:linear-gradient(315deg,transparent 50%,#EBD58B 50.5%,#FBEDB8);
   filter:drop-shadow(-2px -2px 3px rgba(15,31,87,.2))}
+
+/* voice mic in the entry form: yellow like Add entry, so its underglow shows */
+.mbl .voicebox .mic{background:var(--saffron)!important;color:var(--ink)!important;border-color:var(--ink)!important}
+.mbl .voicebox .mic svg{stroke:var(--ink)}
+.mbl .voicebox .mic svg rect{fill:var(--ink)}
+.mbl .voicebox .mic.live{background:var(--red)!important;color:#fff!important}
+.mbl .voicebox .mic.live svg{stroke:#fff}
+.mbl .voicebox .mic.live svg rect{fill:#fff}

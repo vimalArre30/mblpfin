@@ -533,7 +533,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       const cat = d.category ? [...maps!.catByName.keys()].find((k) => k.toLowerCase() === String(d.category).toLowerCase()) : null;
       return {
         type: d.entry_type === "income" ? "i" : d.entry_type === "transfer" ? "t" : d.entry_type === "expense" ? "e" : null,
-        amt: d.amount != null ? String(d.amount) : null, desc: d.description ?? null, note: d.note ?? null, date: d.date ?? null,
+        amt: Number(d.amount) > 0 ? String(d.amount) : null, desc: d.description ?? null, note: Number(d.amount) > 0 ? d.note ?? null : null, date: d.date ?? null,
         cat, wal: byName(d.from_wallet ?? d.wallet), to: byName(d.to_wallet),
       };
     },
