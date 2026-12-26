@@ -37,6 +37,8 @@ function fresh(){S={entries:buildEntries(),wallets:JSON.parse(JSON.stringify(WAL
 fresh();
 var PEND={},DELQ={};
 /* a button that is waiting on the server: locked, with a spinner */
+/* a choice inside a form only marks the button: redrawing the form made it jump */
+function pressOne(b,sel){$$('#layer '+sel).forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})}
 function busy(b,on){b.disabled=on;on?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy')}
 function errMsg(err){return (err&&err.message)||'Couldn’t save. Check your connection and try again.'}
 function persist(e,old,failed){var p=Promise.resolve(API.persist(e,old||null,{W:W,PLMAP:PLMAP})).then(function(ref){API.reload();return ref},function(err){toast(errMsg(err));API.reload();if(failed)failed();return null});PEND[e.id]=p;return p}
@@ -252,7 +254,7 @@ function openSheet(html){var L=$('#layer'),old=L.classList.contains('open')&&L.q
   Array.prototype.forEach.call(L.querySelectorAll('input[inputmode="decimal"]'),function(x){x.value=commas(x.value)});
   var now=L.querySelector('#shTitle');
   // the same form again, with no error to show: stay put instead of jumping to the first field
-  if(old&&now&&now.textContent===title&&!L.querySelector('.err,.bad')){var keep=function(){var sb=L.querySelector('.sb');if(sb)sb.scrollTop=top};keep();setTimeout(function(){keep();var k=key&&L.querySelector(key);if(k)k.focus({preventScroll:true})},30);return}
+  if(old&&now&&now.textContent===title&&!L.querySelector('.err,.bad')){var keep=function(){var sb=L.querySelector('.sb');if(sb)sb.scrollTop=top};keep();queueMicrotask(keep);setTimeout(function(){keep();var k=key&&L.querySelector(key);if(k)k.focus({preventScroll:true})},30);return}
   var f=L.querySelector('input:not([disabled]),button.x');setTimeout(function(){(L.querySelector('[data-autofocus]')||f||L).focus()},30)}
 function closeSheet(){var L=$('#layer');L.classList.remove('open');L.innerHTML='';if(lastFocus&&document.body.contains(lastFocus))lastFocus.focus()}
 document.addEventListener('click',function(e){if(e.target&&e.target.id==='layer')closeSheet()});
@@ -412,10 +414,10 @@ document.addEventListener('click',function(ev){
   if(b.id==='delGo'){busy(b,true);API.deleteAccount();return}
   // form controls
   if(d.t&&F){readForm();F.type=d.t;if(d.t!=='e')F.kind=null;F.cat='';drawForm();return}
-  if(d.rc&&F){readForm();F.cat=d.rc;drawForm();return}
-  if(d.kind&&F){readForm();F.kind=F.kind===d.kind?null:d.kind;drawForm();return}
-  if(d.via&&F){readForm();F.via=d.via;drawForm();return}
-  if(b.id==='fRec'){readForm();F.rec=!F.rec;drawForm();return}
+  if(d.rc&&F){readForm();F.cat=d.rc;var fc=$('#fCat');if(fc)fc.value=d.rc;pressOne(b,'[data-rc]');return}
+  if(d.kind&&F){readForm();F.kind=F.kind===d.kind?null:d.kind;pressOne(F.kind?b:null,'[data-kind]');return}
+  if(d.via&&F){readForm();F.via=d.via;pressOne(b,'[data-via]');return}
+  if(b.id==='fRec'){readForm();F.rec=!F.rec;b.setAttribute('aria-checked',String(F.rec));return}
   if(b.id==='fSave'){saveForm();return}
   if(b.id==='fMic'){startVoice();return}
 });
