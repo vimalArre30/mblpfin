@@ -439,6 +439,8 @@ html.mbl-on{scroll-behavior:smooth;overflow-x:clip;-webkit-text-size-adjust:100%
 .mbl-site .ftr p{max-width:30ch}
 .mbl-site .ftr .legal{margin-top:56px;padding-top:22px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:14px;color:#98A3C7}
 .mbl-site .ftr .legal a{color:#C6CEE6}
+.mbl-site .ftr .legal-links{display:flex;flex-wrap:wrap;align-items:center}
+.mbl-site .ftr .legal-links a+a{margin-left:18px;padding-left:18px;border-left:1px solid rgba(255,255,255,.28)}
 @media (max-width:980px){.mbl-site .ftr .top{grid-template-columns:1fr 1fr 1fr}}
 @media (max-width:620px){.mbl-site .ftr .top{grid-template-columns:1fr 1fr}}
 
