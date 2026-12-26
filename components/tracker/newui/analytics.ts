@@ -93,6 +93,7 @@ function sheetName(host: HTMLElement): string {
   if (has("#rSave")) return "recurring_form";
   if (has("#rcIn")) return "balance_check";
   if (has("#delGo")) return "delete_wallet";
+  if (has("[data-drillgo]")) return "category_detail";
   return "other";
 }
 

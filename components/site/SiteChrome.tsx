@@ -33,6 +33,12 @@ export function isNewSiteRoute(pathname: string): boolean {
   return NEW_SITE_ROUTES.has(p);
 }
 
+// Kept outside the component: React 19 rewrites the markup whenever this object
+// changes, which would drop the menu button's click handler on each navigation.
+const HEADER = { __html: HEADER_HTML };
+const FOOTER = { __html: FOOTER_HTML };
+const SCREENS = { __html: SCREEN_TEMPLATES_HTML };
+
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
 
@@ -50,13 +56,13 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     <div className="mbl-site" id="mbl-site">
       <a className="skip" href="#main">Skip to content</a>
       {/* display: contents so the sticky header sticks to the whole page, not this wrapper */}
-      <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: HEADER_HTML }} />
+      <div style={{ display: "contents" }} dangerouslySetInnerHTML={HEADER} />
       <main id="main" tabIndex={-1}>
         {children}
       </main>
-      <div style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: FOOTER_HTML }} />
+      <div style={{ display: "contents" }} dangerouslySetInnerHTML={FOOTER} />
       {/* Drawn phone screens, cloned into [data-screen] slots by SiteBehaviors */}
-      <div hidden dangerouslySetInnerHTML={{ __html: SCREEN_TEMPLATES_HTML }} />
+      <div hidden dangerouslySetInnerHTML={SCREENS} />
       <SiteBehaviors />
     </div>
   );

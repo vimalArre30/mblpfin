@@ -86,6 +86,8 @@ html.mbl-on{scroll-behavior:smooth;overflow-x:clip;-webkit-text-size-adjust:100%
 .mbl-site .menu-btn[aria-expanded=true] span::after{transform:translateY(-6px) rotate(-45deg)}
 @media (max-width:900px){
   .mbl-site .menu-btn{display:inline-flex}
+  /* a blurred header would trap the fixed menu inside its own 72px */
+  .mbl-site .hdr{backdrop-filter:none;background:var(--paper)}
   .mbl-site .nav{position:fixed;inset:72px 0 0;background:var(--paper);flex-direction:column;align-items:stretch;padding:12px var(--pad) 32px;gap:0;opacity:0;visibility:hidden;transform:translateY(-6px);transition:.2s;overflow-y:auto}
   .mbl-site .nav.open{opacity:1;visibility:visible;transform:none}
   .mbl-site .nav a{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--ink);padding:16px 0;border-radius:0;border-bottom:1px solid var(--rule)}

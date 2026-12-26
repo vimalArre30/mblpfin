@@ -10,7 +10,7 @@ Properties: production `G-RNC242FSLM` (mblpfin.com), staging `G-DL2CT5QPK4` (eve
 |---|---|---|
 | `page_view` | Automatic (GA Enhanced measurement) | page location |
 | `app_screen` | A signed-in screen or tab appears | `screen_name`: dashboard, transactions_all, transactions_rec, wallets_purpose, wallets_acct, wallet_detail, analytics, settings_profile, settings_export, settings_categories, settings_paid, settings_account and so on |
-| `sheet_open` | A panel opens | `sheet_name`: entry_form, entry_detail, delete_confirm, wallet_form, account_form, category_form, label_form, recurring_form, balance_check, delete_wallet, other; `screen_name` |
+| `sheet_open` | A panel opens | `sheet_name`: entry_form, entry_detail, delete_confirm, wallet_form, account_form, category_form, label_form, recurring_form, balance_check, delete_wallet, category_detail, other; `screen_name` |
 | `section_view` | A website section is half visible | `section_name` |
 
 ## Every interaction

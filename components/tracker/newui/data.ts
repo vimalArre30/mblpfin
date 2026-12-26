@@ -100,6 +100,27 @@ function ordinal(n: number) {
   return n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
 }
 
+/** The next date a recurring entry will log itself (the job runs at 6:00 am IST), or "" once it has ended. */
+export function nextRun(day: number, startMonth: string | null, endMonth: string | null, now = istNow()): string {
+  const thisMonth = now.date.slice(0, 7) + "-01";
+  const today = Number(now.date.slice(8, 10));
+  let month = day > today || (day === today && now.hour < 6) ? thisMonth : nextMonth(now.date);
+  if (startMonth && startMonth > month) month = startMonth.slice(0, 7) + "-01";
+  if (endMonth && month > endMonth) return "";
+  return new Date(`${month.slice(0, 8)}${String(day).padStart(2, "0")}T00:00:00Z`)
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** How the speaker said they paid, or null if they did not say. */
+export function paidVia(transcript: string): "UPI" | "Card" | "Cash" | "Bank" | null {
+  const t = transcript.toLowerCase();
+  if (/\b(upi|gpay|google pay|phonepe|phone pe|paytm)\b/.test(t)) return "UPI";
+  if (/\b(by|in|via|using|with|on) (my )?((credit|debit) )?card\b|\b(credit|debit) card$/.test(t)) return "Card";
+  if (/\b(by|in|via|using|with) cash\b|\bcash[.!]?$/.test(t)) return "Cash";
+  if (/\b(net ?banking|neft|imps|rtgs|bank transfer|by bank)\b/.test(t)) return "Bank";
+  return null;
+}
+
 export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<Cfg> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("signed_out");
@@ -284,7 +305,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     return {
       id, sid: r.id, e: icon, desc: r.description || cat || "Recurring entry", amt: Number(r.amount),
       wal: m.wal.get(r.wallet_id) ?? "", day: r.day_of_month, when: ordinal(r.day_of_month) + " of every month",
-      next: "", on: !!r.is_active, inc: r.entry_type === "income",
+      next: nextRun(r.day_of_month, r.start_month, r.end_month), on: !!r.is_active, inc: r.entry_type === "income",
     };
   });
 
@@ -535,7 +556,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       return {
         type: d.entry_type === "income" ? "i" : d.entry_type === "transfer" ? "t" : d.entry_type === "expense" ? "e" : null,
         amt: Number(d.amount) > 0 ? String(d.amount) : null, desc: d.description ?? null, note: Number(d.amount) > 0 ? d.note ?? null : null, date: d.date ?? null,
-        cat, wal: byName(d.from_wallet ?? d.wallet), to: byName(d.to_wallet),
+        cat, wal: byName(d.from_wallet ?? d.wallet), to: byName(d.to_wallet), via: paidVia(transcript),
       };
     },
 
