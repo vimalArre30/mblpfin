@@ -92,6 +92,7 @@
 .mbl .btn.dangerfill{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 2px 0 #7A1E1E}
 .mbl .btn.full{width:100%}
 .mbl .link{border:0;background:none;color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.mbl .wide .link{text-decoration:none}
 .mbl .empty{text-align:center;padding:28px 16px;color:var(--ink-2)}
 .mbl .empty b{display:block;font-size:17px;color:var(--ink);margin-bottom:4px}
 .mbl .led{background:#FDFEFF;border:2px solid var(--ink);border-radius:6px 14px 14px 6px;overflow:hidden;position:relative}
