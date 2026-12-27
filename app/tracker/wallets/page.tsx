@@ -1,30 +1,10 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import WalletsClient from "./WalletsClient";
+import { gate } from "@/lib/tracker/gate";
+import TrackerApp from "@/components/tracker/newui/TrackerApp";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Wallets — MBL PFin" };
 
-export const metadata = {
-  title: "Wallets — MBL PFin",
-};
-
-export default async function WalletsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/tracker/login");
-
-  const { data: wallets } = await supabase
-    .from("wallets")
-    .select("*")
-    .order("created_at");
-
-  return (
-    <WalletsClient
-      initialWallets={wallets ?? []}
-    />
-  );
+export default async function Page() {
+  await gate();
+  return <TrackerApp />;
 }

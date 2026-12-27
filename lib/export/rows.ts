@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getTotals } from "@/lib/tracker/totals";
-import { getUserPlan, isProActive } from "@/lib/tracker/plan";
+import { getUserPlan, hasFullAccess } from "@/lib/tracker/plan";
 import { dateParam, uuidParam } from "@/lib/tracker/query-params";
 import type { TotalsResponse } from "@/lib/tracker/totals-types";
 
@@ -32,6 +32,10 @@ export function rowKind(r: ExportRow): ExportKind {
   if (r.entry_type === "income" || r.entry_type === "expense" || r.entry_type === "transfer") {
     return r.entry_type;
   }
+  // Migration 011: a balance adjustment is never income or spending. It is
+  // exported with the transfers (signed), so every closing balance and every
+  // workbook formula stays right without changing the layout.
+  if (r.entry_type === "adjustment") return "transfer";
   return r.type === "credit" ? "income" : "expense";
 }
 
@@ -89,7 +93,7 @@ export async function prepareExport(
   }
 
   const profile = await getUserPlan(supabase, user.id);
-  const isPro = !!profile && isProActive(profile);
+  const isPro = hasFullAccess(profile);
   if (opts.proOnly && !isPro) return fail(403, { error: "pro_required" });
   if (!isPro && from < currentFyStart()) {
     return fail(403, { error: "pro_required", reason: "range_before_current_fy" });

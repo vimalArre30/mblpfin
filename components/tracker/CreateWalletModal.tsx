@@ -28,6 +28,13 @@ export type Wallet = {
   emoji: string | null;
   color: string | null;
   created_at: string;
+  // Migration 011 (optional until every caller selects them)
+  kind?: "pot" | "person" | null;
+  wallet_group?: string | null;
+  main_account_id?: string | null;
+  upi_account_id?: string | null;
+  cash_account_id?: string | null;
+  amount_unset?: boolean | null;
 };
 
 export default function CreateWalletModal({

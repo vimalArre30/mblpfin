@@ -14,7 +14,9 @@ export interface PeriodSummary {
   entries: number;
   /** income - expense (what the dashboard tiles show). */
   net: number;
-  /** income - expense + transfers (a wallet's net balance). */
+  /** Signed sum of balance adjustments in scope (migration 011). Never income or spending. */
+  adjustments: number;
+  /** income - expense + transfers + adjustments (a wallet's net balance). */
   balance: number;
 }
 
@@ -26,6 +28,8 @@ export interface WalletBalance {
   transfers_out: number;
   balance: number;
   entries: number;
+  /** Signed sum of balance adjustments (migration 011). Included in balance. */
+  adjustments: number;
 }
 
 export interface CategoryTotal {

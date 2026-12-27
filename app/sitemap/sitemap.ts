@@ -18,7 +18,7 @@ import { BRAND } from "@/lib/constants";
  *
  * Includes:
  * - Homepage
- * - /pro (conversion target)
+ * - The redesigned public pages (features, persona pages, compare, about…)
  * - /writing index + all published blog posts (/writing/[slug])
  * - /privacy and /delete-account
  *
@@ -32,8 +32,9 @@ export const dynamic = "force-static";
 
 // Stable last-modified dates — only bump when page content meaningfully
 // changes. NEVER use `new Date()` here: dynamic dates re-add RSC headers.
-const HOMEPAGE_LAST_MODIFIED      = new Date("2026-05-02");
-const PRO_LAST_MODIFIED           = new Date("2026-05-15");
+const HOMEPAGE_LAST_MODIFIED      = new Date("2026-12-26");
+const SITE_PAGES_LAST_MODIFIED    = new Date("2026-12-26");
+const SITE_PAGES = ["features", "salaried", "freelancers", "fire", "compare", "about", "get", "security", "whats-new", "help"];
 const PRIVACY_LAST_MODIFIED       = new Date("2026-05-02");
 const DELETE_LAST_MODIFIED        = new Date("2026-05-10");
 const FIRE_CALCULATOR_LAST_MODIFIED = new Date("2026-06-01");
@@ -59,12 +60,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1.0,
     },
-    {
-      url: `${BRAND.url}/pro`,
-      lastModified: PRO_LAST_MODIFIED,
-      changeFrequency: "monthly",
-      priority: 0.9,
-    },
+    ...SITE_PAGES.map((p) => ({
+      url: `${BRAND.url}/${p}`,
+      lastModified: SITE_PAGES_LAST_MODIFIED,
+      changeFrequency: "monthly" as const,
+      priority: p === "features" ? 0.9 : 0.7,
+    })),
     {
       url: `${BRAND.url}/writing`,
       lastModified: latestPostDate,

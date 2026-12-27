@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { todayIST } from "@/lib/ai/parse-entries";
 
 const OPENING_BALANCE_SYSTEM_TEMPLATE = `You are a financial assistant. The user has spoken an opening balance entry.
 Extract the following from their transcript and return ONLY valid JSON:
@@ -77,7 +78,7 @@ Field rules:
 - wallet / from_wallet: match to one of the provided wallets by name, or null if unclear
 - to_wallet: destination wallet for transfers, or null if unclear
 - date: ISO date YYYY-MM-DD — use today's date unless a specific day is mentioned
-- note: any extra context not captured above, or null
+- note: any extra context the user said that is not captured above, or null. Never use it to comment on the transcript or on anything you could not work out
 
 Examples:
 - "received salary 50000" → entry_type: "income"
@@ -112,7 +113,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No transcript provided" }, { status: 400 });
   }
 
-  const today = new Date().toISOString().split("T")[0];
+  // India's date, not UTC: before 5:30 am IST the UTC date is still yesterday
+  const today = todayIST();
 
   const systemPrompt =
     mode === "opening_balance"
@@ -140,8 +142,10 @@ export async function POST(req: NextRequest) {
   try {
     const response = await client.messages.create(
       {
-        model: "claude-opus-4-6",
+        model: "claude-haiku-5-5",
         max_tokens: 300,
+        // a short extraction: no reasoning needed, and it keeps the wait short
+        thinking: { type: "disabled" },
         system: systemPrompt,
         messages: [{ role: "user", content: transcript }],
       },
@@ -150,12 +154,13 @@ export async function POST(req: NextRequest) {
 
     clearTimeout(timeout);
 
-    const block = response.content[0];
-    if (block.type !== "text") {
+    const block = response.content.find((b) => b.type === "text");
+    if (!block || block.type !== "text") {
       throw new Error("Unexpected response content type");
     }
 
-    const rawText = block.text.trim();
+    // smaller models sometimes wrap the JSON in a code fence despite being asked not to
+    const rawText = block.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
     console.log("[parse-voice] raw response:", rawText);
 
     const parsed = JSON.parse(rawText);

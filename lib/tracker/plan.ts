@@ -2,6 +2,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const FREE_ENTRY_LIMIT = 250;
 
+/**
+ * Dec 2026: MBL PFin is free for the first 1,000 people, with no limits on
+ * entries, wallets, categories or export range. While this is true every user
+ * has full access and no Pro is sold. Flip to false (and restore the /pro and
+ * /pricing pages from git history) if paid plans come back.
+ */
+export const FREE_FOR_ALL = true;
+
 export type SubscriptionStatus = "none" | "active" | "cancelling" | "halted" | "expired";
 
 export type UserProfile = {
@@ -47,7 +55,14 @@ export function isProActive(profile: UserProfile): boolean {
   return new Date(profile.plan_expires_at) > new Date();
 }
 
+/** Full access to everything: always true while FREE_FOR_ALL, otherwise Pro only. */
+export function hasFullAccess(profile: UserProfile | null): boolean {
+  if (FREE_FOR_ALL) return true;
+  return !!profile && isProActive(profile);
+}
+
 export function isAtFreeLimit(profile: UserProfile): boolean {
+  if (FREE_FOR_ALL) return false;
   return !isProActive(profile) && profile.entry_count >= FREE_ENTRY_LIMIT;
 }
 

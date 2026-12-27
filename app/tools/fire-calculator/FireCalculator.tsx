@@ -442,7 +442,7 @@ export default function FireCalculator() {
           </p>
         </div>
         <a
-          href="https://www.mrbottomline.club/pro"
+          href="/tracker/login"
           className="shrink-0 bg-navy text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-navy-dark transition-colors"
         >
           Try MBL PFin Free →

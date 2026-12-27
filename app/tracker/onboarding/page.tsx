@@ -32,13 +32,11 @@ export default async function OnboardingPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#0F1E40] font-inter text-white flex items-center justify-center px-4">
-      <OnboardingClient
-        userPhone={user.phone ?? user.email ?? ""}
-        initialName={profile?.name ?? ""}
-        initialUsername={profile?.username ?? ""}
-        nextPath={next ?? "/tracker/dashboard"}
-      />
-    </div>
+    <OnboardingClient
+      userPhone={user.phone ?? user.email ?? ""}
+      initialName={profile?.name ?? ""}
+      initialUsername={profile?.username ?? ""}
+      nextPath={next ?? "/tracker/dashboard"}
+    />
   );
 }

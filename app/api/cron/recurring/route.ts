@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isAtFreeLimit, type UserProfile } from "@/lib/tracker/plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -70,10 +71,8 @@ export async function GET(req: NextRequest) {
       .eq("user_id", tmpl.user_id)
       .single();
 
-    const FREE_LIMIT = 250;
-    const isPro = profile?.plan === "pro" &&
-      (!profile.plan_expires_at || new Date(profile.plan_expires_at) > today);
-    const atLimit = !isPro && (profile?.entry_count ?? 0) >= FREE_LIMIT;
+    // Same rule as manual entries (free for all while FREE_FOR_ALL is on).
+    const atLimit = profile ? isAtFreeLimit(profile as UserProfile) : false;
 
     if (atLimit) {
       skipped++;

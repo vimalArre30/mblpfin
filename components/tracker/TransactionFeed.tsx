@@ -25,6 +25,11 @@ export interface Transaction {
   transfer_id: string | null;
   to_wallet_id: string | null;
   recurring_id: string | null;
+  // Migration 011
+  account_id?: string | null;
+  is_internal?: boolean | null;
+  loan_action?: string | null;
+  is_closing?: boolean | null;
   wallet: { name: string; emoji: string; color: string } | null;
   categories: { name: string } | null;
   transaction_labels: { label_id: string; labels: { name: string } | null }[] | null;
@@ -299,13 +304,17 @@ function TxRow({
 
   const isOpeningBalance = tx.is_opening_balance === true;
   const entryType = tx.entry_type ?? (tx.type === "credit" ? "income" : "expense");
-  const isTransfer = entryType === "transfer";
+  const isAdjustment = entryType === "adjustment";
+  const isTransfer = entryType === "transfer" || isAdjustment;
   const isIncome = entryType === "income";
   const isDebitLeg = isTransfer && Number(tx.amount) < 0;
   const isCreditLeg = isTransfer && !isDebitLeg;
+  const isInternal = tx.is_internal === true;
+  const loanAction = tx.loan_action ?? null;
 
-  // All rows are editable (credit leg edit is handled in parent via debit-leg lookup)
-  const canEdit = true;
+  // Loan entries and adjustments are deleted and logged again, never edited
+  // (migration 011, item 42). Everything else stays editable.
+  const canEdit = !isAdjustment && !loanAction;
   const panelW = 130;
 
   const labels =
@@ -342,7 +351,14 @@ function TxRow({
   }
 
   let transferLabel: string | null = null;
-  if (isDebitLeg) {
+  const LOAN_PAST: Record<string, string> = { lend: "Lent to", got_back: "Got back from", borrow: "Borrowed from", repay: "Repaid" };
+  if (isAdjustment) {
+    transferLabel = "⚖️ Balance adjustment";
+  } else if (isInternal) {
+    transferLabel = isDebitLeg ? "↹ Internal move out" : "↹ Internal move in";
+  } else if (loanAction) {
+    transferLabel = tx.description || LOAN_PAST[loanAction] || "Loan";
+  } else if (isDebitLeg) {
     transferLabel = `↔ Transfer → ${toWallet?.name ?? "another wallet"}`;
   } else if (isCreditLeg) {
     transferLabel = `↔ Transfer received`;
@@ -457,8 +473,29 @@ function TxRow({
                   </span>
                 ))}
               {isTransfer && (
-                <span className="text-xs bg-blue-500/15 text-blue-300 border border-blue-500/20 rounded-full px-2 py-0.5 shrink-0">
-                  Transfer
+                <span
+                  className={`text-xs rounded-full px-2 py-0.5 shrink-0 border ${
+                    isAdjustment
+                      ? "bg-amber-500/15 text-amber-300 border-amber-500/25"
+                      : loanAction
+                      ? "bg-purple-500/15 text-purple-300 border-purple-500/25"
+                      : isInternal
+                      ? "bg-white/8 text-white/50 border-white/15"
+                      : "bg-blue-500/15 text-blue-300 border-blue-500/20"
+                  }`}
+                >
+                  {isAdjustment
+                    ? "Adjustment"
+                    : loanAction
+                    ? ({ lend: "Lent", got_back: "Got back", borrow: "Borrowed", repay: "Repaid" } as Record<string, string>)[loanAction]
+                    : isInternal
+                    ? "Internal move"
+                    : "Transfer"}
+                </span>
+              )}
+              {tx.is_closing && (
+                <span className="text-xs bg-purple-500/15 text-purple-300 border border-purple-500/25 rounded-full px-2 py-0.5 shrink-0">
+                  Closed
                 </span>
               )}
               {tx.recurring_id && (
