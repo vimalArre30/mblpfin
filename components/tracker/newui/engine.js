@@ -9,7 +9,7 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function inr(n,p){var a=Math.round(Math.abs(n)*100)/100;var f=(p||Math.round(a*100)%100!==0)&&Math.round(a*100)%100!==0;return (n<-0.004?'−':'')+'₹'+a.toLocaleString('en-IN',{minimumFractionDigits:f?2:0,maximumFractionDigits:f?2:0})}
 function num(n){var a=Math.round(Math.abs(n)*100)/100;return a.toLocaleString('en-IN',{minimumFractionDigits:a%1?2:0,maximumFractionDigits:2})}
-var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'],MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 var DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function pad(n){return (n<10?'0':'')+n}
 var TODAY=CFG.today;var TP=TODAY.split('-'),TY=+TP[0],TM=+TP[1]-1,TD=+TP[2];
@@ -579,7 +579,7 @@ function txList(ignoreDay){return periodEntries('all').filter(function(e){
   return true})}
 function dayStrip(list){
   if(S.mode==='year'){var ms=[];for(var m=0;m<12;m++)ms.push(sumBy(list.filter(function(e){return e.type==='e'&&dparts(e.date).m===m}),function(e){return e.amt}));var mx=Math.max.apply(null,ms)||1;
-    return '<div class="strip">'+ms.map(function(v,m){return '<button class="sd" data-txmonth="'+m+'" aria-label="'+MONL[m]+': '+inr(v)+'"><i style="height:'+Math.max(v?6:0,v/mx*100)+'%"></i><span>'+MON[m][0]+'</span></button>'}).join('')+'</div>'}
+    return '<div class="strip">'+ms.map(function(v,m){return '<button class="sd" data-txmonth="'+m+'" aria-label="'+MONL[m]+': '+inr(v)+'"><i style="height:'+Math.max(v?6:0,v/mx*100)+'%"></i><span>'+MON[m]+'</span></button>'}).join('')+'</div>'}
   var n=dim(S.year,S.month),vals=[];for(var d=1;d<=n;d++){var k=ymd(S.year,S.month,d);vals.push([k,sumBy(list.filter(function(e){return e.date===k&&e.type==='e'}),function(e){return e.amt}),d])}
   var sorted=vals.map(function(v){return v[1]}).filter(Boolean).sort(function(a,b){return a-b}),cap=sorted.length?sorted[Math.floor(sorted.length*.9)]:1;
   return '<div class="strip">'+vals.map(function(v){var h=v[1]?Math.max(8,Math.min(1,v[1]/cap)*100):0,fut=v[0]>TODAY;return '<button class="sd'+(S.tx.day===v[0]?' on':'')+(v[1]>cap?' over':'')+'" data-txday="'+v[0]+'" '+(fut?'disabled':'')+' aria-label="'+v[2]+' '+MON[S.month]+': spent '+inr(v[1])+'"><i style="height:'+h+'%"></i><span>'+(v[2]%5===1||v[2]===n?v[2]:'')+'</span></button>'}).join('')+'</div><p class="sub" style="margin-top:4px">Bars capped at a typical big day; taller days show a ▲. Tap a day to see only its entries.</p>';
@@ -620,7 +620,7 @@ function habitHtml(e){
   if(count<2)return '<div class="habit"><small>Habit check</small><p>This is your first '+esc(e.cat.toLowerCase())+' entry in six months.</p></div>';
   var perM=count/6,avg=Math.round(tot/count),yearly=Math.round(tot/6*12),mx=Math.max.apply(null,mon.map(function(x){return x.t}))||1;
   var prev=same.filter(function(x){return x.date<e.date}).sort(function(a,b){return a.date<b.date?1:-1})[0];
-  return '<div class="habit"><small>Habit check · '+esc(e.cat)+'</small><p>About <b>'+(perM>=1?Math.round(perM)+' times a month':Math.round(perM*6)+' times in six months')+'</b>, roughly <b>'+inr(avg)+'</b> each time. At this rate that’s <b>'+inr(yearly)+' a year</b>.</p><div class="hbars">'+mon.map(function(x){return '<span><i style="height:'+Math.max(x.t?6:0,x.t/mx*100)+'%"></i><em>'+MON[x.m][0]+'</em></span>'}).join('')+'</div>'+(prev?'<p class="sub" style="margin-top:6px">Last time: '+dlabel(prev.date)+', '+inr(prev.amt)+' ('+esc(prev.desc)+')</p>':'')+'</div>';
+  return '<div class="habit"><small>Habit check · '+esc(e.cat)+'</small><p>About <b>'+(perM>=1?Math.round(perM)+' times a month':Math.round(perM*6)+' times in six months')+'</b>, roughly <b>'+inr(avg)+'</b> each time. At this rate that’s <b>'+inr(yearly)+' a year</b>.</p><div class="hbars">'+mon.map(function(x){return '<span><i style="height:'+Math.max(x.t?6:0,x.t/mx*100)+'%"></i><em>'+MON[x.m]+'</em></span>'}).join('')+'</div>'+(prev?'<p class="sub" style="margin-top:6px">Last time: '+dlabel(prev.date)+', '+inr(prev.amt)+' ('+esc(prev.desc)+')</p>':'')+'</div>';
 }
 var detail=function(id,confirm){detailBase(id,confirm);if(confirm)return;var e=S.entries.filter(function(x){return x.id===id})[0];var sb=$('#layer .sb');if(e&&sb)sb.insertAdjacentHTML('beforeend',habitHtml(e))};
 
@@ -734,7 +734,7 @@ function flowMonths(wid,f){var y=S.year,out=[];for(var m=0;m<12;m++){if(y===TY&&
 function flowTiles(wid,list){
   return '<div class="ftiles" role="group" aria-label="Money in and out">'+['in','out','tin','tout'].map(function(f){
     var it=list.filter(function(e){return flowMatch(e,f,wid)}),tot=sumBy(it,function(e){return e.amt}),br=flowBreak(it,f).slice(0,4),ms=flowMonths(wid,f),mx=Math.max.apply(null,ms)||1;
-    var tip='<span class="tip" role="tooltip"><h5>'+FLN[f]+' by month, '+S.year+'</h5><span class="tb">'+ms.map(function(v,m){return '<i class="'+(S.mode==='month'&&m===S.month?'cur':'')+'" style="height:'+Math.max(3,v/mx*100)+'%" title="'+MON[m]+' '+inr(v)+'"></i>'}).join('')+'</span><span class="tm">'+ms.map(function(v,m){return '<span>'+MON[m].slice(0,1)+'</span>'}).join('')+'</span>'+
+    var tip='<span class="tip" role="tooltip"><h5>'+FLN[f]+' by month, '+S.year+'</h5><span class="tb">'+ms.map(function(v,m){return '<i class="'+(S.mode==='month'&&m===S.month?'cur':'')+'" style="height:'+Math.max(3,v/mx*100)+'%" title="'+MON[m]+' '+inr(v)+'"></i>'}).join('')+'</span><span class="tm">'+ms.map(function(v,m){return '<span>'+MON[m]+'</span>'}).join('')+'</span>'+
       '<h5 style="margin-top:10px">'+(br.length?'Biggest in '+periodLabel():'Nothing in '+periodLabel())+'</h5>'+br.map(function(x){return '<span class="tr2"><span>'+esc(x[0])+'</span><b>'+inr(x[1])+'</b></span>'}).join('')+'</span>';
     return '<button class="ft" data-wflow="'+f+'" aria-pressed="'+(S.wsel.flow===f)+'"><small>'+FLN[f]+'</small><b class="'+(S.wsel.flow===f?'':(f==='in'?'in':f==='out'?'out':'tr'))+'">'+inr(tot)+'</b><em>'+it.length+' '+(it.length===1?'entry':'entries')+' · tap to isolate</em>'+tip+'</button>'}).join('')+'</div>';
 }
