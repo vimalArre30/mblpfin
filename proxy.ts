@@ -2,15 +2,28 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getUserPlan, isOnboarded } from "@/lib/tracker/plan";
 import { safeNextPath } from "@/lib/auth-redirect";
+import { mayOpenDashboard } from "@/lib/home-redirect";
 
 /**
- * Next.js 16 edge proxy (replaces middleware.ts) for all /tracker/* routes.
+ * Next.js 16 edge proxy (replaces middleware.ts) for "/" and all /tracker/* routes.
  *
+ * 0. Signed in and opening "/" from outside the site → /tracker/dashboard
  * 1. Unauthenticated user → /tracker/login
  * 2. Authenticated on login page → /tracker/dashboard
  * 3. Authenticated, not yet onboarded, not already on onboarding → /tracker/onboarding
  */
 export async function proxy(request: NextRequest) {
+  const isHome = request.nextUrl.pathname === "/";
+  if (
+    isHome &&
+    !mayOpenDashboard(
+      request.headers.get("sec-fetch-site"),
+      request.cookies.getAll().map((c) => c.name)
+    )
+  ) {
+    return NextResponse.next();
+  }
+
   // Start with a passthrough response so cookies can be mutated
   let supabaseResponse = NextResponse.next({ request });
 
@@ -43,6 +56,17 @@ export async function proxy(request: NextRequest) {
   const isLoginPage      = pathname.startsWith("/tracker/login");
   const isOnboardingPage = pathname === "/tracker/onboarding";
 
+  if (isHome) {
+    if (!user) return supabaseResponse;
+    const url = request.nextUrl.clone();
+    url.pathname = "/tracker/dashboard";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    // Keep any session cookies Supabase refreshed during the check.
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
   // 1. Unauthenticated → send to login
   if (!user && !isLoginPage) {
     const url = request.nextUrl.clone();
@@ -73,5 +97,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/tracker", "/tracker/:path*"],
+  matcher: ["/", "/tracker", "/tracker/:path*"],
 };
