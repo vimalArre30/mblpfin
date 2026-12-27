@@ -91,6 +91,8 @@ function periodBar(){
   var canNext=S.mode==='month'?(S.year<TY||(S.year===TY&&S.month<TM)):S.year<TY;
   return '<div class="period"><div class="nav"><button class="ib" data-per="-1" aria-label="Previous period">‹</button><b>'+periodLabel()+'</b><button class="ib" data-per="1" aria-label="Next period" '+(canNext?'':'disabled')+'>›</button></div><div class="seg" role="group" aria-label="Period"><button data-mode="month" aria-pressed="'+(S.mode==='month')+'">Month</button><button data-mode="year" aria-pressed="'+(S.mode==='year')+'">Year</button></div></div>';
 }
+/* marks an entry that came in through the WhatsApp bot */
+var WA_TAG='<span class="wamark" role="img" aria-label="Logged on WhatsApp" title="Logged on WhatsApp"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><g class="a"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></g><g class="l"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zM9 8c-.6.5-.9 1.2-.7 2 .8 3 3 5.2 5.8 6 .9.2 1.7-.2 2.1-1l-2.2-1.2-1 1c-1.5-.6-2.6-1.7-3.2-3.2l1-1L9.7 8z"/></g></svg></span>';
 function rowHtml(e,ctxWid){
   var c=CATMAP[e.cat]||{e:e.type==='t'?'↔':'•'},w=W(e.wal),amtCls='',sign='−',sub='';
   if(e.type==='i'){amtCls='in';sign='+'}
@@ -325,7 +327,7 @@ function detailBase(id,confirm){
   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><span class="bigamt '+cls+'">'+(e.type==='i'?'+':e.type==='t'?'':'−')+inr(e.amt,true)+'</span><span class="tag '+(e.type==='e'?'want':e.type==='i'?'rec':'need')+'" style="font-size:13px;padding:3px 10px">'+lab+'</span></div>'+
   '<dl class="dl"><dt>Date</dt><dd>'+DOW[new Date(p.y,p.m,p.d).getDay()]+', '+p.d+' '+MONL[p.m]+' '+p.y+'</dd>'+
   (e.type==='t'?'<dt>From</dt><dd>'+w.e+' '+esc(w.name)+'</dd><dt>To</dt><dd>'+W(e.to).e+' '+esc(W(e.to).name)+'</dd>':'<dt>Wallet</dt><dd>'+w.e+' '+esc(w.name)+'</dd><dt>Category</dt><dd>'+(c?c.e+' ':'')+esc(e.cat)+'</dd>')+
-  (e.via?'<dt>Paid via</dt><dd>'+esc(e.via)+'</dd>':'')+(e.kind?'<dt>Spending type</dt><dd><span class="tag '+e.kind+'">'+(e.kind==='oneoff'?'One-off':e.kind==='need'?'Need':'Want')+'</span></dd>':'')+(e.note?'<dt>Note</dt><dd style="font-family:var(--hand);font-size:17px">“'+esc(e.note)+'”</dd>':'')+(e.rec?'<dt>Repeats</dt><dd>Every month</dd>':'')+(e.voice?'<dt>Logged by</dt><dd>🎤 Voice</dd>':'')+'</dl>'+
+  (e.via?'<dt>Paid via</dt><dd>'+esc(e.via)+'</dd>':'')+(e.kind?'<dt>Spending type</dt><dd><span class="tag '+e.kind+'">'+(e.kind==='oneoff'?'One-off':e.kind==='need'?'Need':'Want')+'</span></dd>':'')+(e.note?'<dt>Note</dt><dd style="font-family:var(--hand);font-size:17px">“'+esc(e.note)+'”</dd>':'')+(e.rec?'<dt>Repeats</dt><dd>Every month</dd>':'')+(e.voice?'<dt>Logged by</dt><dd>🎤 Voice</dd>':'')+(e.wa?'<dt>Logged by</dt><dd>'+WA_TAG+'</dd>':'')+'</dl>'+
   (confirm?'<div class="confirm"><b>Delete this entry?</b><p style="font-size:14px;margin-top:4px">'+(e.type==='t'?'Both sides of the transfer will be removed and both wallet balances updated.':'It will be removed and '+esc(w.name)+'’s balance updated.')+' You can undo for a few seconds.</p></div>':'')+
   '</div><div class="sf">'+(confirm?'<button class="btn plain" data-detail="'+id+'">Keep it</button><button class="btn dangerfill" data-dodelete="'+id+'">Delete entry</button>':'<button class="btn danger" data-askdelete="'+id+'">Delete</button><button class="btn plain" data-dup="'+id+'">Duplicate</button><button class="btn" data-edit="'+id+'">Edit</button>')+'</div>');
 }
@@ -1291,6 +1293,8 @@ function closeSheet2(wid){var w=W(wid),left=Math.round(w.bal*100)/100,gain=left<
 var _walC=V.wallet;V.wallet=function(){var h=_walC(),w=W(S.wid);if(!isDebt(w)||w.unset||Math.abs(w.bal)<0.005)return h;
   return h.replace('<button class="btn plain" data-recond=','<button class="btn plain" data-close2="'+w.id+'">Close…</button><button class="btn plain" data-recond=').replace(/(data-adddk="repay" data-adddebt="w\d+">Repay<\/button>)(?![\s\S]*data-close2)/,'$1<button class="btn plain" data-close2="'+w.id+'">Close…</button>')};
 var _rowC=rowHtml;rowHtml=function(e,ctx){var h=_rowC(e,ctx);if(e.closing)h=h.replace('</small>',' <span class="tag debt">Closed</span></small>');return h};
+/* added last, so "via WhatsApp" follows every other badge */
+var _rowW=rowHtml;rowHtml=function(e,ctx){var h=_rowW(e,ctx);return e.wa?h.replace('</small>','<span class="waby">via '+WA_TAG+'</span></small>'):h};
 document.addEventListener('click',function(ev){var b;
   if((b=ev.target.closest('[data-close2]'))){closeSheet2(b.dataset.close2);return}
   if((b=ev.target.closest('[data-doclose]'))){var w=W(b.dataset.doclose),left=Math.round(w.bal*100)/100,cat=$('#clCat').value,d=$('#clDate').value||TODAY;

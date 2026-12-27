@@ -332,6 +332,11 @@
 .mbl .sumbar .wide{grid-column:1/-1}
 }
 .mbl .grpbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.mbl .grpbar .seg{flex:1 0 auto;max-width:100%}
+.mbl .grpbar .seg button{flex:1 1 auto}
+.mbl .waby{display:inline-flex;margin-left:4px;align-items:center;gap:4px;white-space:nowrap}
+.mbl .wamark{display:inline-flex;vertical-align:middle}
+.mbl .wamark svg{width:18px;height:18px}
 .mbl .grp{margin-bottom:10px}
 .mbl .grp summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 14px;margin-bottom:6px}
 .mbl .grp summary::-webkit-details-marker{display:none}
