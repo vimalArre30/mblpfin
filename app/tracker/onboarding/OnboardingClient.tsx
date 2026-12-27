@@ -82,6 +82,7 @@ export default function OnboardingClient({
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      track("action_failed", { action: "onboarding" });
       setError(data.error ?? "Failed to save profile. Please try again.");
       setSubmitting(false);
       return;
@@ -116,10 +117,6 @@ export default function OnboardingClient({
       <div className="wrap lg-grid">
         <AuthSide />
         <div className="lg-card" aria-live="polite">
-          <div className="lg-tab">
-            <span>New account</span>
-            <span>mblpfin.com</span>
-          </div>
           <form className="lg-step on" onSubmit={handleSubmit}>
             <h2>Welcome. One last thing.</h2>
             <p className="sub">
@@ -160,7 +157,7 @@ export default function OnboardingClient({
               <p id="obUserHelp" className={`lg-help${usernameHelpClass}`}>{usernameHelp}</p>
             </div>
             <p className={`lg-err${error ? " on" : ""}`} role="alert">{error}</p>
-            <button className="btn" type="submit" disabled={!canSubmit}>
+            <button className="btn" type="submit" disabled={!canSubmit} aria-busy={submitting}>
               {submitting ? "Saving…" : "Start tracking"}
             </button>
             <p className="lg-fine">

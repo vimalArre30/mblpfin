@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LegalPage, { LegalSection } from "@/components/site/LegalPage";
 import { BRAND } from "@/lib/constants";
 
 export const metadata: Metadata = {
@@ -11,44 +12,33 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const LAST_UPDATED = "2 May 2026";
+const LAST_UPDATED = "26 December 2026";
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#0F1E40] font-inter text-white">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 space-y-12">
-        {/* Hero */}
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-white/50 hover:text-white/80 transition mb-6"
-          >
-            <span aria-hidden>←</span> Back to Home
-          </Link>
-          <h1 className="font-playfair text-3xl sm:text-4xl font-bold text-white mb-3">
-            Privacy Policy
-          </h1>
-          <p className="text-white/50 text-sm">Last updated: {LAST_UPDATED}</p>
-        </div>
-
-        {/* Intro */}
-        <Section>
-          <p className="text-white/75 leading-relaxed">
+    <LegalPage
+      title="Privacy Policy"
+      updated={LAST_UPDATED}
+      intro={
+        <>
+          <p>
             MrBottomLine (&ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;) operates the
-            website <span className="text-white">mrbottomline.club</span> and the
+            website <b>mrbottomline.club</b> and the
             MrBottomLine Tracker mobile app (collectively, the &ldquo;Service&rdquo;).
             This page explains what personal data we collect, why we collect it,
             how we store it, who we share it with, and how you can request its
             deletion.
           </p>
-          <p className="text-white/75 leading-relaxed">
+          <p>
             By using the Service, you agree to the collection and use of
             information in accordance with this policy.
           </p>
-        </Section>
+        </>
+      }
+    >
 
         {/* What we collect */}
-        <Section title="1. Information we collect">
+        <LegalSection title="1. Information we collect">
           <H3>Account information</H3>
           <p>
             When you sign up, we collect your phone number (for OTP-based
@@ -80,22 +70,10 @@ export default function PrivacyPage() {
             category totals and date ranges — never raw transaction text.
           </p>
 
-          <H3>Subscription &amp; payment information</H3>
+          <H3>Payments</H3>
           <p>
-            If you subscribe to MrBottomLine Pro, payment is processed by{" "}
-            <Link
-              href="https://razorpay.com/privacy/"
-              className="underline decoration-amber-400/50 hover:decoration-amber-400 text-white"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Razorpay
-            </Link>
-            , an Indian payment gateway. We do not see, store, or process your
-            card or UPI details. We store only the Razorpay subscription ID,
-            your plan tier (free or pro), the renewal date, and whether you
-            have cancelled or applied a loyalty discount — so we can show your
-            subscription state on your Pro page.
+            MBL PFin is free to use. There are no paid plans, and we do not ask
+            for or collect any card, UPI or other payment details.
           </p>
 
           <H3>Technical &amp; usage data</H3>
@@ -105,56 +83,40 @@ export default function PrivacyPage() {
             retained for up to 30 days. We do not run third-party analytics or
             advertising trackers on the Service.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* How we use */}
-        <Section title="2. How we use your data">
-          <ul className="space-y-2 list-disc list-outside ml-5 marker:text-white/30">
-            <li>To operate the Service: render your dashboard, save your transactions, and apply paywall logic.</li>
-            <li>To process subscriptions: communicate with Razorpay to start, renew, cancel, or refund Pro plans.</li>
+        <LegalSection title="2. How we use your data">
+          <ul>
+            <li>To operate the Service: render your dashboard, and save your transactions.</li>
             <li>To provide voice and AI features: send transcripts and summaries to Anthropic&apos;s Claude API as described above.</li>
-            <li>To send essential service emails: payment receipts, subscription expiry warnings, and security alerts.</li>
+            <li>To send essential service messages, such as security alerts.</li>
             <li>To debug and improve reliability: server logs, error reports.</li>
           </ul>
           <p>
             We do not sell or rent your personal data. We do not use your data
             to train any AI model.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Sharing */}
-        <Section title="3. Who we share data with">
+        <LegalSection title="3. Who we share data with">
           <p>The Service relies on a small number of trusted infrastructure providers:</p>
-          <ul className="space-y-2 list-disc list-outside ml-5 marker:text-white/30">
+          <ul>
             <li>
-              <strong className="text-white">Supabase</strong> — database and authentication.
+              <strong>Supabase</strong> — database and authentication.
               All transaction data and user profiles are stored here in encrypted form.
             </li>
             <li>
-              <strong className="text-white">Vercel</strong> — application hosting for the website
+              <strong>Vercel</strong> — application hosting for the website
               and API.
             </li>
             <li>
-              <strong className="text-white">Razorpay</strong> — payment processing for Pro
-              subscriptions. Razorpay receives the data needed to process your
-              payment per their{" "}
-              <Link
-                href="https://razorpay.com/privacy/"
-                className="underline decoration-amber-400/50 hover:decoration-amber-400 text-white"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                privacy policy
-              </Link>
-              .
-            </li>
-            <li>
-              <strong className="text-white">Anthropic</strong> — only for the voice and AI insights
+              <strong>Anthropic</strong> — only for the voice and AI insights
               features described above. Anthropic does not train on data sent
               via API. See{" "}
               <Link
                 href="https://www.anthropic.com/legal/privacy"
-                className="underline decoration-amber-400/50 hover:decoration-amber-400 text-white"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -167,10 +129,10 @@ export default function PrivacyPage() {
             We may also disclose information if required to do so by law or in
             response to a valid legal request.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Storage & security */}
-        <Section title="4. Where data is stored &amp; how it&apos;s protected">
+        <LegalSection title="4. Where data is stored &amp; how it&apos;s protected">
           <p>
             All transaction data is stored in our Supabase database, hosted in
             the AWS Mumbai (ap-south-1) region. Data is encrypted in transit
@@ -182,95 +144,68 @@ export default function PrivacyPage() {
             as encrypted environment variables on Vercel. We rotate sensitive
             credentials periodically.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Retention */}
-        <Section title="5. Data retention">
+        <LegalSection title="5. Data retention">
           <p>
             Your transactions and profile remain stored for as long as your
             account is active. If you delete your account, all data associated
             with it is removed from our active database within 30 days, with
             backups purged within 90 days.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Your rights */}
-        <Section title="6. Your rights">
+        <LegalSection title="6. Your rights">
           <p>You can, at any time:</p>
-          <ul className="space-y-2 list-disc list-outside ml-5 marker:text-white/30">
-            <li>View and export your transactions from the dashboard.</li>
+          <ul>
+            <li>View your transactions, and export them from Settings.</li>
             <li>Edit or delete individual transactions.</li>
-            <li>Cancel your Pro subscription from the Pro page.</li>
             <li>Request full account deletion (see contact below).</li>
             <li>Request a copy of all data we hold about you.</li>
           </ul>
-        </Section>
+        </LegalSection>
 
         {/* Children */}
-        <Section title="7. Children&apos;s privacy">
+        <LegalSection title="7. Children&apos;s privacy">
           <p>
             The Service is not directed at children under 13, and we do not
             knowingly collect personal data from children under 13. If you
             believe a child has provided us with personal data, please contact
             us and we will delete it.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Changes */}
-        <Section title="8. Changes to this policy">
+        <LegalSection title="8. Changes to this policy">
           <p>
             We may update this policy from time to time. The &ldquo;Last
             updated&rdquo; date at the top of this page reflects the most recent
             change. Material changes will be communicated via in-app notice or
             email.
           </p>
-        </Section>
+        </LegalSection>
 
         {/* Contact */}
-        <Section title="9. Contact &amp; data deletion requests">
+        <LegalSection title="9. Contact &amp; data deletion requests">
           <p>
             For privacy questions, data export, or account deletion, email{" "}
             <Link
               href="mailto:hello@mrbottomline.club"
-              className="underline decoration-amber-400/50 hover:decoration-amber-400 text-white"
             >
               hello@mrbottomline.club
             </Link>
             . We aim to respond within 7 business days.
           </p>
-          <p className="text-white/50 text-sm">
+          <p>
             Operator: MrBottomLine, India.
           </p>
-        </Section>
-
-        <div className="pt-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-white/50 hover:text-white/80 transition"
-          >
-            <span aria-hidden>←</span> Back to Home
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title?: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-4 text-white/75 leading-relaxed">
-      {title && (
-        <h2 className="font-playfair text-xl sm:text-2xl font-semibold text-white">
-          {title}
-        </h2>
-      )}
-      {children}
-    </section>
+        </LegalSection>
+    </LegalPage>
   );
 }
 
 function H3({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="font-semibold text-white text-base mt-6 mb-2">{children}</h3>
-  );
+  return <h3>{children}</h3>;
 }

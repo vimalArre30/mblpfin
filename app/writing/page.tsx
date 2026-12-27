@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getAllPosts, type PostMeta } from "@/lib/blog";
-import { BRAND } from "@/lib/constants";
+import { BRAND, OG_IMAGE } from "@/lib/constants";
 import { WATCH_INNER_HTML } from "@/components/site/generated/writing";
 
 // Header + footer come from SiteChrome (new public-site design).
@@ -22,9 +22,9 @@ export const metadata: Metadata = {
     url: `${BRAND.url}/writing`,
     siteName: BRAND.name,
     type: "website",
-    images: [{ url: `${BRAND.url}/images/og-image.jpg`, width: 1200, height: 630, alt: "MBL PFin Writing" }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "MBL PFin Writing" }],
   },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [`${BRAND.url}/images/og-image.jpg`] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
   robots: { index: true, follow: true },
 };
 

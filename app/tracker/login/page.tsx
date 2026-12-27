@@ -54,8 +54,8 @@ export default function LoginPage() {
   }, [cooldown]);
 
   useEffect(() => {
-    if (otpStep === "otp") boxes.current[0]?.focus();
-    else phoneRef.current?.focus();
+    if (otpStep === "otp") boxes.current[0]?.focus({ preventScroll: true });
+    else phoneRef.current?.focus({ preventScroll: true });
   }, [otpStep]);
 
   async function sendOtp() {
@@ -81,6 +81,7 @@ export default function LoginPage() {
       setPhoneStatus("sent");
       setCooldown(30);
     } catch (err: unknown) {
+      track("action_failed", { action: "otp_send" });
       setPhoneError(err instanceof Error ? err.message : "Couldn’t send the code. Try again.");
       setPhoneStatus("idle");
     }
@@ -179,10 +180,6 @@ export default function LoginPage() {
       <div className="wrap lg-grid">
         <AuthSide />
         <div className="lg-card" aria-live="polite">
-          <div className="lg-tab">
-            <span>{otpStep === "phone" ? "Step 1 of 2" : "Step 2 of 2"}</span>
-            <span>mblpfin.com</span>
-          </div>
 
           {otpStep === "phone" && (
             <form
@@ -228,7 +225,7 @@ export default function LoginPage() {
                 </div>
               </div>
               <p className={`lg-err${phoneError ? " on" : ""}`} role="alert">{phoneError}</p>
-              <button className="btn" type="submit" disabled={phoneStatus === "sending"}>
+              <button className="btn" type="submit" disabled={phoneStatus === "sending"} aria-busy={phoneStatus === "sending"}>
                 {phoneStatus === "sending" ? "Sending…" : "Send code"}
               </button>
               <p className="lg-fine">
@@ -267,7 +264,7 @@ export default function LoginPage() {
                 </div>
               </div>
               <p className={`lg-err${otpError || phoneError ? " on" : ""}`} role="alert">{otpError || phoneError}</p>
-              <button className="btn" type="button" disabled={otp.length !== 6 || phoneStatus === "verifying"} onClick={() => verifyOtp(otp)}>
+              <button className="btn" type="button" disabled={otp.length !== 6 || phoneStatus === "verifying"} aria-busy={phoneStatus === "verifying"} onClick={() => verifyOtp(otp)}>
                 {phoneStatus === "verifying" ? "Checking…" : "Verify and continue"}
               </button>
               <p className="lg-resend">

@@ -77,6 +77,28 @@ export default function GaTracker() {
     return () => document.removeEventListener("click", onClick, true);
   }, []);
 
+  // ── Every control on the website, tagged or not ────────────────────────
+  // The signed-in app (.mbl) reports its own clicks with screen and panel names.
+  useEffect(() => {
+    function onClick(e: MouseEvent) {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>("a[href],button,summary,[role=button],[role=tab]");
+      if (!el || el.closest(".mbl")) return;
+      const path = window.location.pathname;
+      // onboarding buttons can carry what the person typed, so no wording is read there
+      const words = path.startsWith("/tracker/onboarding") ? "" : el.getAttribute("aria-label") || el.textContent || "";
+      const label = words.replace(/\S+@\S+/g, "").replace(/\d{6,}/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+      const href = el.getAttribute("href") || "";
+      track("ui_click", {
+        control: el.id || label || el.getAttribute("type") || el.tagName.toLowerCase(),
+        link_url: href ? href.split("?")[0].slice(0, 100) : undefined,
+        screen_name: path,
+        section_name: el.closest<HTMLElement>("[data-ga-section]")?.dataset.gaSection,
+      });
+    }
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+
   // ── Hover tracking (once per element per page view) ────────────────────
   useEffect(() => {
     const seen = new WeakSet<Element>();

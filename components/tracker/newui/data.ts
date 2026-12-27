@@ -100,6 +100,27 @@ function ordinal(n: number) {
   return n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
 }
 
+/** The next date a recurring entry will log itself (the job runs at 6:00 am IST), or "" once it has ended. */
+export function nextRun(day: number, startMonth: string | null, endMonth: string | null, now = istNow()): string {
+  const thisMonth = now.date.slice(0, 7) + "-01";
+  const today = Number(now.date.slice(8, 10));
+  let month = day > today || (day === today && now.hour < 6) ? thisMonth : nextMonth(now.date);
+  if (startMonth && startMonth > month) month = startMonth.slice(0, 7) + "-01";
+  if (endMonth && month > endMonth) return "";
+  return new Date(`${month.slice(0, 8)}${String(day).padStart(2, "0")}T00:00:00Z`)
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** How the speaker said they paid, or null if they did not say. */
+export function paidVia(transcript: string): "UPI" | "Card" | "Cash" | "Bank" | null {
+  const t = transcript.toLowerCase();
+  if (/\b(upi|gpay|google pay|phonepe|phone pe|paytm)\b/.test(t)) return "UPI";
+  if (/\b(by|in|via|using|with|on) (my )?((credit|debit) )?card\b|\b(credit|debit) card$/.test(t)) return "Card";
+  if (/\b(by|in|via|using|with) cash\b|\bcash[.!]?$/.test(t)) return "Cash";
+  if (/\b(net ?banking|neft|imps|rtgs|bank transfer|by bank)\b/.test(t)) return "Bank";
+  return null;
+}
+
 export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<Cfg> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("signed_out");
@@ -226,7 +247,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
       const to = m.wal.get(credit ? credit.wallet_id : debit.to_wallet_id);
       if (!from || !to) continue;
       const e: Row = {
-        ...base, id: "e" + ++n, type: "t", amt: Math.abs(Number(debit.amount)), wal: from, to,
+        ...base, id: "e" + t.transfer_id, seq: ++n, type: "t", amt: Math.abs(Number(debit.amount)), wal: from, to,
         cat: debit.is_internal ? "Internal move" : "Transfer", kind: null, via: VIA_IN[debit.paid_via] ?? "",
         tid: t.transfer_id, sids: pair.map((x) => x.id),
       };
@@ -248,7 +269,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     const owner = walletUuidById.get(t.wallet_id);
     if (t.entry_type === "adjustment" || t.is_opening_balance) {
       const e: Row = {
-        ...base, id: "e" + ++n, type: "a", sg: amt < 0 ? -1 : 1, amt: Math.abs(amt), wal,
+        ...base, id: "e" + t.id, seq: ++n, type: "a", sg: amt < 0 ? -1 : 1, amt: Math.abs(amt), wal,
         desc: t.is_opening_balance ? "Opening balance" : base.desc || "Balance adjustment", cat: "Balance adjustment",
         kind: null, via: "", sid: t.id,
       };
@@ -260,7 +281,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     }
     const kind = t.spending_type === "one_off" ? "oneoff" : t.spending_type === "need" || t.spending_type === "want" ? t.spending_type : null;
     const e: Row = {
-      ...base, id: "e" + ++n, type: t.entry_type === "income" ? "i" : "e", amt: Math.abs(amt), wal,
+      ...base, id: "e" + t.id, seq: ++n, type: t.entry_type === "income" ? "i" : "e", amt: Math.abs(amt), wal,
       cat: catName.get(t.category_id) ?? "Uncategorised", kind: t.entry_type === "expense" ? kind : null, oo: kind === "oneoff",
       via: VIA_IN[t.paid_via] ?? "", sid: t.id,
     };
@@ -276,15 +297,15 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
 
   // recurring
   const recRows: Row[] = (recRes.recurring ?? recRes.data ?? recRes ?? []) as Row[];
-  const rec = (Array.isArray(recRows) ? recRows : []).map((r: Row, i: number) => {
-    const id = "r" + (i + 1);
+  const rec = (Array.isArray(recRows) ? recRows : []).map((r: Row) => {
+    const id = "r" + r.id;
     m.rec.set(id, r.id);
     const cat = r.categories?.name ?? catName.get(r.category_id) ?? "";
     const icon = m.catByName.get(cat)?.icon || "🔁";
     return {
       id, sid: r.id, e: icon, desc: r.description || cat || "Recurring entry", amt: Number(r.amount),
       wal: m.wal.get(r.wallet_id) ?? "", day: r.day_of_month, when: ordinal(r.day_of_month) + " of every month",
-      next: "", on: !!r.is_active, inc: r.entry_type === "income",
+      next: nextRun(r.day_of_month, r.start_month, r.end_month), on: !!r.is_active, inc: r.entry_type === "income",
     };
   });
 
@@ -343,6 +364,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
     },
     hold(key: string) { held.add(key); },
     release(key: string) { held.delete(key); },
+    walletUuid(local: string): string | undefined { return maps?.walBack.get(local); },
 
     async remove(ref: Ref) {
       if (!ref) return;
@@ -533,8 +555,8 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       const cat = d.category ? [...maps!.catByName.keys()].find((k) => k.toLowerCase() === String(d.category).toLowerCase()) : null;
       return {
         type: d.entry_type === "income" ? "i" : d.entry_type === "transfer" ? "t" : d.entry_type === "expense" ? "e" : null,
-        amt: d.amount != null ? String(d.amount) : null, desc: d.description ?? null, note: d.note ?? null, date: d.date ?? null,
-        cat, wal: byName(d.from_wallet ?? d.wallet), to: byName(d.to_wallet),
+        amt: Number(d.amount) > 0 ? String(d.amount) : null, desc: d.description ?? null, note: Number(d.amount) > 0 ? d.note ?? null : null, date: d.date ?? null,
+        cat, wal: byName(d.from_wallet ?? d.wallet), to: byName(d.to_wallet), via: paidVia(transcript),
       };
     },
 
