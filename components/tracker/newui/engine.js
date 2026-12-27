@@ -2,6 +2,8 @@
 /* eslint-disable */
 // Generated from prototype 05 (05 - New UI Prototype.html) by the new-ui build script.
 // The screens, copy and charts are the prototype's; data and saving go through data.ts.
+import { listen } from "../../../lib/voice/listen";
+
 export function mountTracker(CFG, API){
 "use strict";
 var __listeners=[],__styles=[];var __doc=window.document;var document={addEventListener:function(t,f,o){__doc.addEventListener(t,f,o);__listeners.push([t,f,o])},querySelector:function(s){return __doc.querySelector(s)},querySelectorAll:function(s){return __doc.querySelectorAll(s)},createElement:function(t){var el=__doc.createElement(t);if(t==='style')__styles.push(el);return el},get head(){return __doc.head},get body(){return __doc.body},get activeElement(){return __doc.activeElement}};
@@ -265,7 +267,7 @@ function openSheet(html){var L=$('#layer'),old=L.classList.contains('open')&&L.q
   if(old&&now&&now.textContent===title&&!L.querySelector('.err,.bad')){var keep=function(){var sb=L.querySelector('.sb');if(sb)sb.scrollTop=top};keep();queueMicrotask(keep);setTimeout(function(){keep();var k=key&&L.querySelector(key);if(k)k.focus({preventScroll:true})},30);return}
   if(L.querySelector('.sb .bad,.sb .err:not(:empty)')){queueMicrotask(function(){showMissing(L)});return}
   var f=L.querySelector('input:not([disabled]),button.x');setTimeout(function(){(L.querySelector('[data-autofocus]')||f||L).focus()},30)}
-function closeSheet(){var L=$('#layer');L.classList.remove('open');L.innerHTML='';if(lastFocus&&document.body.contains(lastFocus))lastFocus.focus()}
+function closeSheet(){cancelVoice();var L=$('#layer');L.classList.remove('open');L.innerHTML='';if(lastFocus&&document.body.contains(lastFocus))lastFocus.focus()}
 document.addEventListener('click',function(e){if(e.target&&e.target.id==='layer')closeSheet()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#layer').classList.contains('open'))closeSheet()});
 
@@ -348,14 +350,17 @@ function applyVoice(s){readForm();var v=$('#vText');if(v)v.innerHTML='<span clas
     if(F.type==='t'){if(r.wal)F.wal=r.wal;if(r.to)F.to=r.to;F.cat=''}else{if(r.cat&&CATMAP[r.cat])F.cat=r.cat;if(r.wal)F.wal=r.wal;if(r.via)F.via=r.via}
     drawForm();var v2=$('#vText');if(v2)v2.innerHTML='<span class="heard">“'+spoken(s)+'”</span><small>'+(r.amt?'Filled in from what you said. Check it, then log it.':'Couldn’t find an amount. Fill it in, then log it.')+'</small>'},
    function(err){var v3=$('#vText');if(v3)v3.innerHTML='<span class="heard">“'+spoken(s)+'”</span><small>'+esc(errMsg(err)==='Couldn’t save. Check your connection and try again.'?'Couldn’t work that out. Fill it in below.':errMsg(err))+'</small>'})}
+function voiceBtn(on){var m=$('#fMic');if(m){m.classList.toggle('live',on);m.setAttribute('aria-label',on?'Stop listening':'Speak your entry')}}
+function voiceMsg(h){var v=$('#vText');if(v)v.innerHTML=h}
+function cancelVoice(){if(recog){recog.cancel();recog=null}}
 function startVoice(){
-  var mic=$('#fMic'),v=$('#vText');
-  if(recog){try{recog.stop()}catch(e){}recog=null;return}
-  if(SR){try{recog=new SR();recog.lang='en-IN';recog.interimResults=true;mic.classList.add('live');mic.setAttribute('aria-label','Stop listening');v.innerHTML='<b>Listening…</b><small>Say the amount, what it was for and the wallet</small>';
-    recog.onresult=function(ev){var s='';for(var i=0;i<ev.results.length;i++)s+=ev.results[i][0].transcript;v.innerHTML='<span class="heard">“'+spoken(s)+'”</span>';if(ev.results[ev.results.length-1].isFinal)applyVoice(s)};
-    recog.onerror=function(ev){var vv=$('#vText');if(vv)vv.innerHTML='<b>'+(ev&&ev.error==='not-allowed'?'Microphone access is blocked':'Didn’t catch that')+'</b><small>'+(ev&&ev.error==='not-allowed'?'Allow the microphone in your browser settings, or type below.':'Tap the mic and try again, or type below.')+'</small>'};
-    recog.onend=function(){recog=null;var m=$('#fMic');if(m){m.classList.remove('live');m.setAttribute('aria-label','Speak your entry')}};recog.start();return}catch(err){recog=null}}
-  v.innerHTML='<b>Voice isn’t available in this browser</b><small>Use Chrome or Safari for voice, or type below.</small>';
+  if(recog){recog.stop();return}
+  if(SR){try{var r=new SR(),err=null;r.lang='en-IN';r.interimResults=true;voiceBtn(true);voiceMsg('<b>Listening…</b><small>Say the amount, what it was for and the wallet</small>');
+    recog=listen(r,{text:function(s){voiceMsg('<span class="heard">“'+spoken(s)+'”</span>')},
+      error:function(code){err=code},
+      done:function(s){recog=null;voiceBtn(false);if(s){applyVoice(s);return}voiceMsg('<b>'+(err==='not-allowed'?'Microphone access is blocked':'Didn’t catch that')+'</b><small>'+(err==='not-allowed'?'Allow the microphone in your browser settings, or type below.':'Tap the mic and try again, or type below.')+'</small>')}});
+    return}catch(e){recog=null;voiceBtn(false)}}
+  voiceMsg('<b>Voice isn’t available in this browser</b><small>Use Chrome or Safari for voice, or type below.</small>');
 }
 
 function defPot(n){var p=S.wallets.filter(function(w){return isPot(w)}),ev=p.filter(function(w){return w.g==='everyday'});var l=ev.concat(p.filter(function(w){return w.g!=='everyday'}));return (l[n||0]||l[0]||S.wallets[0]||{}).id}
@@ -1516,6 +1521,6 @@ return {
   reload:refreshData,
   go:function(v,o){go(v,o)},
   state:function(){return S},
-  destroy:function(){__refineOff();window.removeEventListener('popstate',onPop);__listeners.forEach(function(l){__doc.removeEventListener(l[0],l[1],l[2])});__listeners.length=0;__styles.forEach(function(s){s.remove()});__styles.length=0}
+  destroy:function(){cancelVoice();__refineOff();window.removeEventListener('popstate',onPop);__listeners.forEach(function(l){__doc.removeEventListener(l[0],l[1],l[2])});__listeners.length=0;__styles.forEach(function(s){s.remove()});__styles.length=0}
 };
 }
