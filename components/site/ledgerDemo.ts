@@ -3,6 +3,8 @@
  * Runs entirely in the browser with simple rules; nothing is saved.
  * Returns a cleanup function, or null when the demo isn't on the page.
  */
+import { listen } from "../../lib/voice/listen";
+
 const CATS: Array<[RegExp, string]> = [
   [/zomato|swiggy|dinner|lunch|breakfast|restaurant|cafe|coffee|chai|tea|snack/i, "Eating out"],
   [/grocer|zepto|blinkit|bigbasket|instamart|vegetable|milk/i, "Groceries"],
@@ -69,7 +71,7 @@ export function withCommas(s: string): string {
 }
 
 type SR = {
-  lang: string; interimResults: boolean; start(): void; stop(): void;
+  lang: string; interimResults: boolean; start(): void; abort(): void;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
 };
@@ -124,20 +126,22 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
   const onSay = (e: Event) => write((e.currentTarget as HTMLButtonElement).dataset.say || "");
   const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
   const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
-  let rec: SR | null = null;
+  let rec: ReturnType<typeof listen> | null = null;
+  const micOff = () => { rec = null; mic.classList.remove("live"); mic.setAttribute("aria-label", "Speak an expense"); };
   const onMic = () => {
     if (!Rec) { status.textContent = "Voice in this demo needs Chrome or Edge. Type your expense instead; the app itself takes voice on the web."; inp.focus(); return; }
     if (rec) { rec.stop(); return; }
-    rec = new Rec(); rec.lang = "en-IN"; rec.interimResults = true;
+    const r = new Rec(); r.lang = "en-IN"; r.interimResults = true;
     mic.classList.add("live"); mic.setAttribute("aria-label", "Stop listening");
     status.textContent = "Listening. Say something like “paid 450 for groceries from HDFC”.";
-    rec.onresult = (e) => {
-      let t = ""; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      inp.value = withCommas(joinDigits(t)); if (e.results[e.results.length - 1].isFinal) write(t);
-    };
-    rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "Microphone access is blocked. Allow it in your browser settings, or type instead." : "Nothing came through. Try again, or type it."; };
-    rec.onend = () => { mic.classList.remove("live"); mic.setAttribute("aria-label", "Speak an expense"); rec = null; };
-    rec.start();
+    let failed = false;
+    try {
+      rec = listen(r, {
+        text: (s) => { inp.value = withCommas(joinDigits(s)); },
+        error: (code) => { failed = true; status.textContent = code === "not-allowed" ? "Microphone access is blocked. Allow it in your browser settings, or type instead." : "Nothing came through. Try again, or type it."; },
+        done: (s) => { micOff(); if (s) write(s); else if (!failed) status.textContent = "Nothing came through. Try again, or type it."; },
+      });
+    } catch { micOff(); status.textContent = "Nothing came through. Try again, or type it."; }
   };
   form.addEventListener("submit", onSubmit);
   inp.addEventListener("input", onType);
@@ -148,6 +152,6 @@ export function setupLedgerDemo(root: HTMLElement): (() => void) | null {
     inp.removeEventListener("input", onType);
     sayButtons.forEach((b) => b.removeEventListener("click", onSay));
     mic.removeEventListener("click", onMic);
-    rec?.stop();
+    rec?.cancel();
   };
 }
