@@ -235,7 +235,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
   for (const t of txs as Row[]) {
     const base = {
       date: t.date, desc: t.description || "", note: t.note || "", labels: (t.transaction_labels ?? []).map((l: Row) => l.label_id),
-      voice: t.source === "voice", rec: t.source === "recurring",
+      voice: t.source === "voice", wa: t.source === "whatsapp", rec: t.source === "recurring",
     };
     if (t.entry_type === "transfer") {
       if (!t.transfer_id || seen.has(t.transfer_id)) continue;
