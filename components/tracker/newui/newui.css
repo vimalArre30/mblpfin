@@ -262,7 +262,7 @@
 .mbl .wh2{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:4px 0 10px}
 .mbl .wsvg{width:100%;height:auto;display:block}
 .mbl .bxl{display:flex;margin:2px 0 8px}
-.mbl .bxl span{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--grey);line-height:1.15}
+.mbl .bxl span{flex:1;min-width:0;padding:0 3px;text-align:center;font-size:12px;font-weight:600;color:var(--grey);line-height:1.15}
 @container app (max-width:760px){.mbl .bsvg text{font-size:24px}
 .mbl .bxl span{font-size:10.5px}
 }
@@ -457,3 +457,6 @@ html:has(.mbl),body:has(.mbl){overflow:hidden}
 .mbl button[aria-busy="true"]{cursor:progress;opacity:.8}
 .mbl button[aria-busy="true"]::before{content:"";flex:none;display:inline-block;width:1em;height:1em;margin-right:2px;vertical-align:-.15em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* smallest phones: "Transfers" must not touch its neighbour */
+@container app (max-width:340px){.mbl .bxl span{font-size:9px;padding:0}}
