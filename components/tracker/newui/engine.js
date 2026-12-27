@@ -473,19 +473,19 @@ S.wsel={day:null,cat:null};S.tx.day=null;S.tx.group='day';
 function otherMoves(wid,list){var t=totals(list,wid),all=sumBy(list,function(e){return netFor(e,wid)});return Math.round((all-(t.inc-t.exp+t.tin-t.tout))*100)/100}
 function bridgeSvg(wid,list,openBal){
   var t=totals(list,wid),oth=otherMoves(wid,list),steps=[['Opening',openBal,'base'],['Money in',t.inc,'up'],['Money out',-t.exp,'down'],['Transfers in',t.tin,'up'],['Transfers out',-t.tout,'down']];if(Math.abs(oth)>=0.005)steps.push([isDebt(W(wid))?'Loan entries':'Loans and adjustments',oth,oth>0?'up':'down']);
-  var cur=openBal,bars=[],vals=[0,openBal];
-  steps.forEach(function(s,i){if(i===0){bars.push({l:s[0],a:0,b:s[1],v:s[1],k:'base'});return}var a=cur;cur+=s[1];bars.push({l:s[0],a:a,b:cur,v:s[1],k:s[2]});vals.push(cur)});
-  bars.push({l:'Closing',a:0,b:cur,v:cur,k:'base'});vals.push(cur);
-  var mx=Math.max.apply(null,vals),mn=Math.min.apply(null,vals),rg=(mx-mn)||1,H=170,top=22,bot=150;function Y(v){return top+(mx-v)/rg*(bot-top)}
-  var bw=600/bars.length,out='<svg viewBox="0 0 600 176" class="wsvg bsvg" role="img" aria-label="Balance bridge from opening to closing">';
-  if(mn<0&&mx>0)out+='<line x1="0" x2="600" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#D3DCEE" stroke-dasharray="4 4"/>';
-  bars.forEach(function(b,i){var y1=Y(Math.max(b.a,b.b)),y2=Y(Math.min(b.a,b.b)),h=Math.max(2,y2-y1),x=i*bw+bw*.18,w=bw*.64;
+  /* one zero line: every bar starts on it, money in rises above, money out hangs below */
+  var bars=steps.map(function(s){return {l:s[0],v:s[1],k:s[2]}});
+  var close=openBal+sumBy(steps.slice(1),function(s){return s[1]});bars.push({l:'Closing',v:close,k:'base'});
+  var vals=[0].concat(bars.map(function(b){return b.v}));
+  var mx=Math.max.apply(null,vals),mn=Math.min.apply(null,vals),rg=(mx-mn)||1,top=36,bot=164;function Y(v){return top+(mx-v)/rg*(bot-top)}
+  var bw=600/bars.length,out='<svg viewBox="0 0 600 200" class="wsvg bsvg" role="img" aria-label="Balance bridge from opening to closing">';
+  bars.forEach(function(b,i){var neg=b.v<0,h=Math.max(2,Math.abs(Y(b.v)-Y(0))),y1=neg?Y(0):Y(0)-h,x=i*bw+bw*.18,w=bw*.64;
     var fill=b.k==='base'?'#2D52C4':b.k==='up'?'#17894C':'#E25555';if(b.k!=='base'&&b.v===0)fill='#D3DCEE';
     out+='<rect x="'+x+'" y="'+y1+'" width="'+w+'" height="'+h+'" rx="4" fill="'+fill+'" stroke="#13224B" stroke-width="1.5"/>';
-    if(i<bars.length-1){var ny=Y(b.b);out+='<line x1="'+(x+w)+'" x2="'+((i+1)*bw+bw*.18)+'" y1="'+ny+'" y2="'+ny+'" stroke="#13224B" stroke-dasharray="3 3" stroke-width="1"/>'}
-    out+='<text x="'+(x+w/2)+'" y="'+(y1-6)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#13224B">'+(b.k==='base'?kfmt(b.v):(b.v>0?'+':b.v<0?'':'')+kfmt(b.v))+'</text>';
+    out+='<text x="'+(x+w/2)+'" y="'+(neg?y1+h+10:y1-10)+'"'+(neg?' dominant-baseline="hanging"':'')+' text-anchor="middle" font-size="13" font-weight="700" fill="#13224B">'+(b.k!=='base'&&b.v>0?'+':'')+kfmt(b.v)+'</text>';
 });
-  return out+'</svg><div class="bxl">'+bars.map(function(b){return '<span>'+b.l+'</span>'}).join('')+'</div>';
+  out+='<line x1="0" x2="600" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#13224B" stroke-width="1.5"/>';
+  return out+'</svg><div class="bxl">'+bars.map(function(b){return '<span>'+b.l.replace(' ','<br>')+'</span>'}).join('')+'</div>';
 }
 /* ---------- wallet: scrubbable balance line ---------- */
 function lineData(wid){
