@@ -321,6 +321,20 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     : { label: "Free", line: `${p.entry_count ?? 0} of 250 free entries used`, active: false };
   const phone = user.phone ? "+" + user.phone.slice(0, 2) + " ••••• •" + user.phone.slice(-3) : undefined;
 
+  // account opening balances (accounts/[id]/opening): one adjustment row per account
+  for (const pl of places as Row[]) {
+    const uuid = m.accBack.get(pl.id);
+    let open: Row | null = null;
+    let first: string | null = null;
+    for (const t of txs as Row[]) {
+      if (t.account_id !== uuid) continue;
+      if (t.is_opening_balance && t.entry_type === "adjustment") { if (!open) open = t; continue; }
+      if (!first || t.date < first) first = t.date;
+    }
+    pl.opening = open ? { amt: Number(open.amount) || 0, date: open.date, wid: m.wal.get(open.wallet_id) ?? null } : null;
+    pl.firstDate = first;
+  }
+
   maps = m;
   return {
     today: now.date, hour: now.hour, invest: false,
@@ -504,9 +518,20 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       });
     },
 
-    async saveAccount(a: { pid: string | null; name: string; kind: string; note: string }) {
-      if (a.pid) await call(`/api/tracker/accounts/${A(a.pid)}`, "PATCH", { name: a.name, kind: a.kind, note: a.note || null });
-      else await call("/api/tracker/accounts", "POST", { name: a.name, kind: a.kind, note: a.note || null });
+    async saveAccount(a: { pid: string | null; name: string; kind: string; note: string; opening?: { amt: number; date: string; wid: string | null } | null }) {
+      let uuid: string | null;
+      if (a.pid) {
+        uuid = A(a.pid);
+        await call(`/api/tracker/accounts/${uuid}`, "PATCH", { name: a.name, kind: a.kind, note: a.note || null });
+      } else {
+        const res = await call("/api/tracker/accounts", "POST", { name: a.name, kind: a.kind, note: a.note || null });
+        uuid = res?.account?.id ?? null;
+      }
+      // Opening balance lives on the account. undefined = leave it as it is.
+      if (uuid && a.opening !== undefined) {
+        const o = a.opening;
+        await call(`/api/tracker/accounts/${uuid}/opening`, "PUT", o && o.amt ? { amount: o.amt, date: o.date, wallet_id: W(o.wid ?? "") } : { amount: 0 });
+      }
     },
 
     async addCategory(c: { name: string; icon: string | null; type: string }) {
