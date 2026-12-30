@@ -27,7 +27,7 @@ export type Cfg = {
   entries: Row[];
   rec: Row[];
   labels: { id: string; name: string }[];
-  pl: { places: Row[]; wallets: Record<string, Row>; debts: Row[]; seed: Row[] };
+  pl: { places: Row[]; closed?: Row[]; wallets: Record<string, Row>; debts: Row[]; seed: Row[] };
   whatsapp: { enabled: boolean; connected: boolean; phone_masked: string | null; bot_number: string | null } | null;
 };
 
@@ -130,14 +130,14 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     supabase.from("user_profiles").select("*").eq("user_id", user.id).maybeSingle(),
     all(() => supabase.from("wallets").select("*").order("created_at")),
     supabase.rpc("wallet_balances"),
-    all(() => supabase.from("accounts").select("*").is("archived_at", null).order("sort").order("created_at")),
+    all(() => supabase.from("accounts").select("*").order("sort").order("created_at")),
     supabase.rpc("account_wallet_balances"),
     all(() => supabase.from("categories").select("id, name, icon, type, user_id").order("name")),
     all(() => supabase.from("labels").select("id, name").order("name")),
     all(() =>
       supabase
         .from("transactions")
-        .select("id, date, created_at, amount, description, entry_type, wallet_id, to_wallet_id, transfer_id, category_id, note, spending_type, source, account_id, is_internal, loan_action, is_closing, is_opening_balance, paid_via, transaction_labels(label_id)")
+        .select("id, date, created_at, amount, description, entry_type, wallet_id, to_wallet_id, transfer_id, category_id, note, spending_type, source, account_id, is_internal, loan_action, is_closing, is_opening_balance, paid_via, holding, transaction_labels(label_id)")
         .order("date")
         .order("created_at")
         .order("id")
@@ -152,12 +152,16 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
   };
 
   // accounts → places
-  const places = (accounts as Row[]).map((a, i) => {
+  const allPlaces = (accounts as Row[]).map((a, i) => {
     const id = "p" + (i + 1);
     m.acc.set(a.id, id);
     m.accBack.set(id, a.id);
-    return { id, name: a.name, short: a.name, e: ACCT_EMOJI[a.kind] ?? "💳", kind: a.note || ACCT_KIND[a.kind] || "Account", akind: a.kind, note: a.note || "" };
+    return { id, name: a.name, short: a.name, e: ACCT_EMOJI[a.kind] ?? "💳", kind: a.note || ACCT_KIND[a.kind] || "Account", akind: a.kind, note: a.note || "", closed: !!a.archived_at };
   });
+  // Closed accounts drop out of every list and picker, but stay known so old
+  // entries still show their account's name (accounts/[id] archived).
+  const places = allPlaces.filter((p) => !p.closed);
+  const closedPlaces = allPlaces.filter((p) => p.closed);
   const accId = (uuid: string | null) => (uuid ? m.acc.get(uuid) ?? null : null);
 
   // balances
@@ -270,7 +274,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     if (t.entry_type === "adjustment" || t.is_opening_balance) {
       const e: Row = {
         ...base, id: "e" + t.id, seq: ++n, type: "a", sg: amt < 0 ? -1 : 1, amt: Math.abs(amt), wal,
-        desc: t.is_opening_balance ? "Opening balance" : base.desc || "Balance adjustment", cat: "Balance adjustment",
+        desc: t.is_opening_balance ? (t.holding ? `Opening balance: ${t.holding}` : "Opening balance") : base.desc || "Balance adjustment", cat: "Balance adjustment",
         kind: null, via: "", sid: t.id,
       };
       e.pl = accId(t.account_id) ?? (owner?.kind === "person" || !owner?.main_account_id ? "own" : undefined);
@@ -321,17 +325,22 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     : { label: "Free", line: `${p.entry_count ?? 0} of 250 free entries used`, active: false };
   const phone = user.phone ? "+" + user.phone.slice(0, 2) + " ••••• •" + user.phone.slice(-3) : undefined;
 
-  // account opening balances (accounts/[id]/opening): one adjustment row per account
+  // account opening lines (accounts/[id]/opening): one adjustment row per pot,
+  // or per fund per pot on a broker account
   for (const pl of places as Row[]) {
     const uuid = m.accBack.get(pl.id);
-    let open: Row | null = null;
+    const lines: Row[] = [];
     let first: string | null = null;
     for (const t of txs as Row[]) {
       if (t.account_id !== uuid) continue;
-      if (t.is_opening_balance && t.entry_type === "adjustment") { if (!open) open = t; continue; }
+      if (t.is_opening_balance && t.entry_type === "adjustment") {
+        lines.push({ amt: Number(t.amount) || 0, date: t.date, wid: m.wal.get(t.wallet_id) ?? null, holding: t.holding || "" });
+        continue;
+      }
       if (!first || t.date < first) first = t.date;
     }
-    pl.opening = open ? { amt: Number(open.amount) || 0, date: open.date, wid: m.wal.get(open.wallet_id) ?? null } : null;
+    pl.openings = lines;
+    pl.openDate = lines.length ? lines[0].date : null;
     pl.firstDate = first;
   }
 
@@ -340,7 +349,7 @@ export async function loadCfg(supabase: SupabaseClient, view?: string): Promise<
     today: now.date, hour: now.hour, invest: false,
     profile: { name: p.name ?? "", user: p.username ?? "", phone, email: user.email ?? undefined },
     plan, wallets: walletsOut, cats, entries: visible, rec, labels: labels as { id: string; name: string }[],
-    pl: { places, wallets: plWallets, debts: [], seed: [] },
+    pl: { places, closed: closedPlaces, wallets: plWallets, debts: [], seed: [] },
     whatsapp,
   };
 }
@@ -518,7 +527,7 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
       });
     },
 
-    async saveAccount(a: { pid: string | null; name: string; kind: string; note: string; opening?: { amt: number; date: string; wid: string | null } | null }) {
+    async saveAccount(a: { pid: string | null; name: string; kind: string; note: string; opening?: { date: string; lines: { wid: string; amt: number; holding: string }[] } | null }) {
       let uuid: string | null;
       if (a.pid) {
         uuid = A(a.pid);
@@ -527,11 +536,43 @@ export function makeApi(supabase: SupabaseClient, reload: () => void, setUrl: (p
         const res = await call("/api/tracker/accounts", "POST", { name: a.name, kind: a.kind, note: a.note || null });
         uuid = res?.account?.id ?? null;
       }
-      // Opening balance lives on the account. undefined = leave it as it is.
+      // Opening lines live on the account. undefined = leave them as they are; null = remove.
       if (uuid && a.opening !== undefined) {
         const o = a.opening;
-        await call(`/api/tracker/accounts/${uuid}/opening`, "PUT", o && o.amt ? { amount: o.amt, date: o.date, wallet_id: W(o.wid ?? "") } : { amount: 0 });
+        await call(`/api/tracker/accounts/${uuid}/opening`, "PUT", {
+          date: o?.date,
+          lines: (o?.lines ?? []).map((l) => ({ wallet_id: W(l.wid), amount: l.amt, holding: l.holding || null })),
+        });
       }
+    },
+
+    async closeAccount(pid: string, closed: boolean) {
+      await call(`/api/tracker/accounts/${A(pid)}`, "PATCH", { archived: closed });
+    },
+
+    /** What each pot holds in an account at the end of a day: { total, parts: { [walletLocal]: amount } } */
+    async balancesAsOf(pid: string, date: string) {
+      const r = await call(`/api/tracker/accounts/${A(pid)}/balances?date=${encodeURIComponent(date)}`, "GET");
+      const parts: Record<string, number> = {};
+      for (const p of (r?.pots ?? []) as Row[]) {
+        const w = maps?.wal.get(p.wallet_id);
+        if (w) parts[w] = Number(p.balance) || 0;
+      }
+      return { total: Number(r?.total) || 0, parts };
+    },
+
+    /** Check against statement, split across pots. Returns how many pots were adjusted. */
+    async splitCheck(pid: string, date: string, statement: number, pots: { wid: string; target: number }[]) {
+      const r = await call("/api/tracker/adjustments", "POST", {
+        scope: "account_split", account_id: A(pid), date, statement,
+        pots: pots.map((p) => ({ wallet_id: W(p.wid), target: p.target })),
+      });
+      return r?.matched ? 0 : (r?.ids?.length ?? 0);
+    },
+
+    /** Give a pot its main account; its entries with no account move there too. */
+    async setMainAccount(wid: string, pid: string) {
+      await call(`/api/tracker/wallets/${W(wid)}`, "PATCH", { main_account_id: A(pid), assign_unplaced: true });
     },
 
     async addCategory(c: { name: string; icon: string | null; type: string }) {
