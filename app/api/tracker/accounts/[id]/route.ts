@@ -8,6 +8,8 @@ const KINDS: AccountKind[] = ["bank", "cash", "broker"];
 /**
  * PATCH /api/tracker/accounts/:id  { name?, kind?, note?, archived? }
  * Accounts are archived, never deleted, so old entries keep their account.
+ * archived: true is "Close account" in the app, allowed only at ₹0, so no
+ * money disappears from the books. archived: false reopens it.
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -35,7 +37,28 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
   if (body.note !== undefined) patch.note = body.note?.trim() || null;
   if (body.sort !== undefined && Number.isInteger(body.sort)) patch.sort = body.sort;
-  if (body.archived !== undefined) patch.archived_at = body.archived ? new Date().toISOString() : null;
+  if (body.archived !== undefined) {
+    if (body.archived) {
+      const { data: rows, error: balErr } = await supabase.rpc("account_wallet_balances");
+      if (balErr) return NextResponse.json({ error: "balances_failed" }, { status: 500 });
+      const bal = ((rows ?? []) as { account_id: string | null; balance: number }[])
+        .filter((r) => r.account_id === id)
+        .reduce((a, r) => a + (Number(r.balance) || 0), 0);
+      if (Math.abs(bal) >= 0.005) {
+        return NextResponse.json({ error: "Bring this account to ₹0 before closing it." }, { status: 400 });
+      }
+      const { data: users } = await supabase
+        .from("wallets")
+        .select("name")
+        .eq("user_id", user.id)
+        .or(`main_account_id.eq.${id},upi_account_id.eq.${id},cash_account_id.eq.${id}`);
+      if (users && users.length) {
+        const names = users.map((w) => w.name as string).join(", ");
+        return NextResponse.json({ error: `First give ${names} another main account. ${users.length > 1 ? "They use" : "It uses"} this one.` }, { status: 400 });
+      }
+    }
+    patch.archived_at = body.archived ? new Date().toISOString() : null;
+  }
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: "nothing_to_update" }, { status: 400 });
 
   const { data, error } = await supabase
