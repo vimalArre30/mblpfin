@@ -375,26 +375,65 @@ function delAcct(){openSheet('<div class="sh"><h2 id="shTitle" style="color:var(
 function catSheet(group){var inc=group==='Income';openSheet('<div class="sh"><h2 id="shTitle">New category</h2><button class="x" data-close aria-label="Close">✕</button></div><div class="sb"><label class="field"><span>Name</span><input class="inp" id="ncName" placeholder="e.g. Pet care" data-autofocus></label><div class="two"><label class="field"><span>Icon</span><input class="inp" id="ncIcon" placeholder="🐾" maxlength="4"></label><label class="field"><span>For</span><select class="inp" id="ncType"><option value="expense" '+(inc?'':'selected')+'>Spending</option><option value="income" '+(inc?'selected':'')+'>Income</option></select></label></div><p class="sub">'+(group&&!inc?'It joins '+esc(group)+' when the name fits that group, otherwise Other.':'')+'</p><p class="err" id="ncErr"></p></div><div class="sf"><button class="btn plain" data-close>Cancel</button><button class="btn" id="ncSave">Add category</button></div>')}
 function labelSheet(){openSheet('<div class="sh"><h2 id="shTitle">New label</h2><button class="x" data-close aria-label="Close">✕</button></div><div class="sb"><label class="field"><span>Name</span><input class="inp" id="nlName" placeholder="e.g. Goa trip" data-autofocus></label><p class="err" id="nlErr"></p></div><div class="sf"><button class="btn plain" data-close>Cancel</button><button class="btn" id="nlSave">Add label</button></div>')}
 var AKIND=[['bank','Bank','🏦'],['cash','Cash','💵'],['broker','Broker','📈']];
-function acctSheet(pid){var p=pid?PLMAP[pid]:null,k=p?p.akind:'bank';openSheet('<div class="sh"><h2 id="shTitle">'+(p?'Edit account':'New account')+'</h2><button class="x" data-close aria-label="Close">✕</button></div><div class="sb"><label class="field"><span>Name</span><input class="inp" id="naName" value="'+esc(p?p.name:'')+'" placeholder="e.g. HDFC Salary" data-autofocus></label><div class="field"><span>Type</span><div class="opts">'+AKIND.map(function(x){return '<button type="button" class="pill" data-nak="'+x[0]+'" aria-pressed="'+(k===x[0])+'">'+x[2]+' '+x[1]+'</button>'}).join('')+'</div></div><label class="field"><span>What it’s for <span style="font-weight:500;color:var(--grey)">(optional)</span></span><input class="inp" id="naNote" value="'+esc(p&&p.note||'')+'" placeholder="e.g. Salary lands here, EMIs go out"></label>'+openFields(pid)+'<p class="err" id="naErr"></p></div><div class="sf"><button class="btn plain" data-close>Cancel</button><button class="btn" id="naSave" data-pid="'+(pid||'')+'">'+(p?'Save account':'Add account')+'</button></div>')}
+function acctSheet(pid){var p=pid?PLMAP[pid]:null,k=p?p.akind:'bank';openSheet('<div class="sh"><h2 id="shTitle">'+(p?'Edit account':'New account')+'</h2><button class="x" data-close aria-label="Close">✕</button></div><div class="sb"><label class="field"><span>Name</span><input class="inp" id="naName" value="'+esc(p?p.name:'')+'" placeholder="e.g. HDFC Salary" data-autofocus></label><div class="field"><span>Type</span><div class="opts">'+AKIND.map(function(x){return '<button type="button" class="pill" data-nak="'+x[0]+'" aria-pressed="'+(k===x[0])+'">'+x[2]+' '+x[1]+'</button>'}).join('')+'</div></div><label class="field"><span>What it’s for <span style="font-weight:500;color:var(--grey)">(optional)</span></span><input class="inp" id="naNote" value="'+esc(p&&p.note||'')+'" placeholder="e.g. Salary lands here, EMIs go out"></label>'+openFields(pid)+closeFields(pid)+'<p class="err" id="naErr"></p></div><div class="sf"><button class="btn plain" data-close>Cancel</button><button class="btn" id="naSave" data-pid="'+(pid||'')+'">'+(p?'Save account':'Add account')+'</button></div>')}
 
-/* account opening balance: lives on the account, never on a pot */
+/* account opening lines: one per pot (per fund per pot on a broker account). Pots have none of their own. */
 function dayBefore(d){var x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-1);return x.toISOString().slice(0,10)}
-function openFields(pid){var p=pid?PLMAP[pid]:null,o=p&&p.opening;
-  var amt=o&&o.amt?String(o.amt):'',dt=o?o.date:(p&&p.firstDate?dayBefore(p.firstDate):TODAY);
-  var wid=o&&o.wid?o.wid:'';if(!wid&&pid){var h=S.wallets.filter(function(w){return isPot(w)&&w.home===pid})[0];if(h)wid=h.id}
-  var pots=S.wallets.filter(function(w){return isPot(w)&&w.g!=='biz'});
-  return '<div class="two"><label class="field"><span>Opening balance</span><input class="inp" id="naOpen" inputmode="decimal" placeholder="0" value="'+esc(amt)+'"></label>'+
-    '<label class="field"><span>As on</span><input class="inp" type="date" id="naOpenDate" value="'+esc(dt)+'" max="'+TODAY+'"></label></div>'+
-    '<label class="field"><span>Which pot this money is for</span><select class="inp" id="naOpenPot"><option value="">Pick a pot</option>'+pots.map(function(w){return '<option value="'+w.id+'" '+(w.id===wid?'selected':'')+'>'+w.e+' '+esc(w.name)+'</option>'}).join('')+'</select></label>'+
-    '<p class="sub" style="margin:-4px 0 10px">What was already in this account on the day you started tracking. It changes the balance only, and isn’t counted as income or spending. Leave it blank if the account started at zero.</p>'}
-function readOpening(pid){var p=pid?PLMAP[pid]:null,o=p&&p.opening,raw=(($('#naOpen')||{}).value||'').replace(/[,₹\s]/g,'');
-  var amt=raw===''?0:parseFloat(raw);if(raw!==''&&!isFinite(amt))return {err:'Type the opening balance as a number.'};
-  var dt=($('#naOpenDate')||{}).value||TODAY,wid=($('#naOpenPot')||{}).value||null;
-  if(!amt)return o?{val:null}:{val:undefined};
-  if(!wid)return {err:'Pick the pot this money is for. If none fits, add a pot first (for example “PPF”).'};
-  if(o&&o.amt===amt&&o.date===dt&&o.wid===wid)return {val:undefined};
-  return {val:{amt:amt,date:dt,wid:wid}}}
-document.addEventListener('click',function(ev){var b=ev.target.closest('[data-openbal]');if(!b)return;var pid=b.dataset.openbal,v=(($('#rcIn')||{}).value||'').trim();closeSheet();acctSheet(pid);var i=$('#naOpen');if(i&&v){i.value=v.replace(/[₹\s]/g,'')}if(i)i.focus()});
+function olCss(){if(document.querySelector('#olcss'))return;var st=document.createElement('style');st.id='olcss';st.textContent=
+ '.olrows{display:flex;flex-direction:column;gap:8px;margin:0 0 8px}.olrow{display:grid;grid-template-columns:1fr 1fr 36px;gap:6px;align-items:center;padding:8px;border:1.5px solid var(--rule);border-radius:12px;background:#fff}'+
+ '.olrow .olf{grid-column:1/-1;display:none}.olw.broker .olrow .olf{display:block}.olsum{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:2px 0}.olsum b.bad{color:var(--red)}.olsum b.ok{color:var(--green)}'+
+ '.afv{display:flex;gap:4px;margin:4px 0 8px}.afv button{font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1.5px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}.afv button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}'+
+ '.rcsplit .olrow{grid-template-columns:1fr 1fr}.rcsplit .olrow small{grid-column:1/-1;color:var(--grey);font-size:12px}';
+ document.head.appendChild(st)}
+function olPots(){return S.wallets.filter(function(w){return isPot(w)&&w.g!=='biz'})}
+function potOpt(w,sel){return w.home?'<option value="'+w.id+'" '+(w.id===sel?'selected':'')+'>'+w.e+' '+esc(w.name)+'</option>':'<option value="'+w.id+'" disabled>'+w.e+' '+esc(w.name)+': give it a main account first</option>'}
+function homelessNote(){var h=olPots().filter(function(w){return !w.home});return h.length?'<p class="sub" style="margin:0 0 8px">'+esc(h.map(function(w){return w.name}).join(', '))+(h.length>1?' have':' has')+' no main account yet, so '+(h.length>1?'they':'it')+' can’t hold money in an account. Open the pot, pick its main account, then come back.</p>':''}
+function olRow(l,pots){l=l||{};return '<div class="olrow" data-ol><input class="inp olf" placeholder="Fund or stock, e.g. SBI Gold Fund" aria-label="Fund or stock" value="'+esc(l.holding||'')+'">'+
+  '<select class="inp olp" aria-label="Pot"><option value="">Pick a pot</option>'+pots.map(function(w){return potOpt(w,l.wid)}).join('')+'</select>'+
+  '<input class="inp ola" inputmode="decimal" placeholder="Amount" aria-label="Amount" value="'+(l.amt?esc(String(l.amt)):'')+'">'+
+  '<button type="button" class="x" data-oldel aria-label="Remove this line">✕</button></div>'}
+function olNum(v){var r=(v||'').replace(/[,₹\s]/g,'');return r===''?null:parseFloat(r)}
+function olSumHtml(t,stmt){var h='<div class="olsum"><span>Lines add up to</span><b>'+inr(Math.round(t*100)/100,true)+'</b></div>';if(stmt===null||!isFinite(stmt))return h;
+  var g=Math.round((stmt-t)*100)/100,ok=Math.abs(g)<0.005;return h+'<div class="olsum"><span>'+(ok?'Matches the statement':'Statement '+inr(stmt,true)+', left to split')+'</span><b class="'+(ok?'ok':'bad')+'">'+(ok?'✓':inr(g,true))+'</b></div>'}
+function olUpdate(){var box=$('#olSum');if(!box)return;var t=0;document.querySelectorAll('#olRows .ola').forEach(function(i){var v=olNum(i.value);if(v!==null&&isFinite(v))t+=v});box.innerHTML=olSumHtml(t,olNum(($('#olStmt')||{}).value))}
+function openFields(pid){olCss();var p=pid?PLMAP[pid]:null,ls=((p&&p.openings)||[]).slice(),broker=(p?p.akind:'bank')==='broker',pots=olPots();
+  var dt=(p&&p.openDate)||(p&&p.firstDate?dayBefore(p.firstDate):TODAY),t=0;ls.forEach(function(l){t+=l.amt});
+  if(!ls.length){var h=pid?S.wallets.filter(function(w){return isPot(w)&&w.home===pid})[0]:null;ls=[{wid:h?h.id:'',amt:0,holding:''}]}
+  return '<div class="field olw'+(broker?' broker':'')+'" id="olWrap"><span>Opening balance <span style="font-weight:500;color:var(--grey)">(optional)</span></span>'+
+   '<p class="sub" style="margin:0 0 8px">What was already in this account on the day you started tracking, split by the pot each part is for.<span class="olbk"'+(broker?'':' hidden')+'> For investments, add one line per fund per pot, at cost (what you put in). One fund can be split across pots.</span> It changes balances only, never income or spending.</p>'+
+   '<div class="olrows" id="olRows">'+ls.map(function(l){return olRow(l,pots)}).join('')+'</div>'+
+   homelessNote()+'<button type="button" class="btn plain" id="olAdd" data-oladd>＋ Add a line</button>'+
+   '<div class="two" style="margin-top:10px"><label class="field"><span>As on</span><input class="inp" type="date" id="naOpenDate" value="'+esc(dt)+'" max="'+TODAY+'"></label>'+
+   '<label class="field"><span>Statement, to check</span><input class="inp" id="olStmt" inputmode="decimal" placeholder="optional"></label></div>'+
+   '<div id="olSum">'+olSumHtml(t,null)+'</div></div>'}
+function readOpening(pid){var p=pid?PLMAP[pid]:null,had=!!(p&&p.openings&&p.openings.length),wrap=$('#olWrap'),broker=!!(wrap&&wrap.classList.contains('broker')),lines=[],seen={},bad=null;
+  document.querySelectorAll('#olRows [data-ol]').forEach(function(r){if(bad)return;var a=olNum(r.querySelector('.ola').value),wid=r.querySelector('.olp').value,h=broker?(r.querySelector('.olf').value||'').trim().replace(/\s+/g,' '):'';
+    if(a===null&&!h)return;
+    if(a===null||!isFinite(a)){bad={err:'Type each line’s amount as a number.',focus:r.querySelector('.ola')};return}
+    if(!a)return;
+    if(!wid){bad={err:'Pick the pot for each line. If none fits, add a pot first (for example “PPF”).',focus:r.querySelector('.olp')};return}
+    if(h.length>80){bad={err:'Keep fund names under 80 characters.',focus:r.querySelector('.olf')};return}
+    var k=wid+'|'+h.toLowerCase();if(seen[k]){bad={err:(h?h+' is there twice for the same pot.':'The same pot is there twice.')+' Put them in one line.',focus:r.querySelector('.ola')};return}seen[k]=1;
+    lines.push({wid:wid,amt:Math.round(a*100)/100,holding:h})});
+  if(bad)return bad;
+  var dt=($('#naOpenDate')||{}).value||TODAY;
+  if(!lines.length)return had?{val:null}:{val:undefined};
+  if(had){var norm=function(ls){return ls.map(function(l){return l.wid+'|'+l.amt+'|'+(l.holding||'').toLowerCase()}).sort().join(';')};if(norm(lines)===norm(p.openings)&&dt===p.openDate)return {val:undefined}}
+  return {val:{date:dt,lines:lines}}}
+function closeFields(pid){if(!pid)return '';var b=placeBal(pid),users=S.wallets.filter(function(w){var c=PL_CFG.wallets[w.id]||{};return isPot(w)&&(w.home===pid||c.upi===pid||c.cash===pid)});
+  if(Math.abs(b)<0.005&&users.length)return '<p class="sub" style="margin:8px 0 4px">To close this account, first give '+esc(users.map(function(w){return w.name}).join(', '))+' another main account. '+(users.length>1?'They use':'It uses')+' this one.</p>';
+  return Math.abs(b)<0.005?'<div class="rgap" style="margin:8px 0 4px"><p class="sub" style="margin:0 0 8px">Finished with this account, like a matured RD? Close it. Its entries stay in your history, and you can reopen it from Closed accounts.</p><button type="button" class="btn plain" data-closeacct="'+pid+'">Close account</button></div>'
+   :'<p class="sub" style="margin:8px 0 4px">To close this account, bring it to ₹0 first. It has '+inr(b,true)+'.</p>'}
+document.addEventListener('click',function(ev){var b;
+  if((b=ev.target.closest('[data-oladd]'))){var rs=$('#olRows');if(!rs)return;rs.insertAdjacentHTML('beforeend',olRow({},olPots()));var w=$('#olWrap'),last=rs.lastElementChild;(w&&w.classList.contains('broker')?last.querySelector('.olf'):last.querySelector('.olp')).focus();return}
+  if((b=ev.target.closest('[data-oldel]'))){var row=b.closest('[data-ol]'),rs2=$('#olRows');if(row)row.remove();if(rs2&&!rs2.children.length)rs2.insertAdjacentHTML('beforeend',olRow({},olPots()));olUpdate();return}
+  if((b=ev.target.closest('[data-nak]'))){var w2=$('#olWrap');if(w2){var bk=b.dataset.nak==='broker';w2.classList.toggle('broker',bk);var tx=w2.querySelector('.olbk');if(tx)tx.hidden=!bk}return}
+  if((b=ev.target.closest('[data-closeacct]'))){var pid=b.dataset.closeacct,nm=PLMAP[pid].name;busy(b,true);Promise.resolve(API.closeAccount(pid,true)).then(function(){closeSheet();toast(nm+' closed. It’s under Closed accounts if you need it again.');API.reload()},function(err){busy(b,false);$('#naErr').textContent=errMsg(err)});return}
+  if((b=ev.target.closest('[data-reopenacct]'))){var pid2=b.dataset.reopenacct,nm2=PLMAP[pid2].name;b.disabled=true;Promise.resolve(API.closeAccount(pid2,false)).then(function(){toast(nm2+' reopened.');API.reload()},function(err){b.disabled=false;toast(errMsg(err))});return}
+  if((b=ev.target.closest('[data-afv]'))){var q=b.dataset.afv.split(':');S.afv=S.afv||{};S.afv[q[0]]=q[1];render(true);return}
+});
+document.addEventListener('input',function(ev){if(ev.target.closest('#olWrap'))olUpdate()});
+document.addEventListener('click',function(ev){var b=ev.target.closest('[data-openbal]');if(!b)return;var pid=b.dataset.openbal,v=(($('#rcIn')||{}).value||'').trim();closeSheet();acctSheet(pid);var i=document.querySelector('#olRows .ola');if(i&&v){i.value=v.replace(/[₹\s]/g,'');olUpdate()}if(i)i.focus()});
 /* ---------- events ---------- */
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,[data-go]');if(!b)return;var d=b.dataset;
@@ -441,7 +480,7 @@ document.addEventListener('click',function(ev){
   if(d.newacct!==undefined){acctSheet(null);return}
   if(d.editacct){acctSheet(d.editacct);return}
   if(d.nak){$$('[data-nak]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});return}
-  if(b.id==='naSave'){var an=$('#naName').value.trim();if(!an){need('#naErr','Give the account a name.','#naName');return}var ak=($$('[data-nak]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{nak:'bank'}}).dataset.nak;var op=readOpening(d.pid||null);if(op.err){need('#naErr',op.err,op.err.indexOf('pot')>=0?'#naOpenPot':'#naOpen');return}busy(b,true);Promise.resolve(API.saveAccount({pid:d.pid||null,name:an,kind:ak,note:$('#naNote').value.trim(),opening:op.val})).then(function(){closeSheet();toast(d.pid?'Account saved':'Account added: '+an);API.reload()},function(err){busy(b,false);$('#naErr').textContent=errMsg(err)});return}
+  if(b.id==='naSave'){var an=$('#naName').value.trim();if(!an){need('#naErr','Give the account a name.','#naName');return}var ak=($$('[data-nak]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{dataset:{nak:'bank'}}).dataset.nak;var op=readOpening(d.pid||null);if(op.err){need('#naErr',op.err,'#olAdd');if(op.focus)op.focus.focus();return}busy(b,true);Promise.resolve(API.saveAccount({pid:d.pid||null,name:an,kind:ak,note:$('#naNote').value.trim(),opening:op.val})).then(function(){closeSheet();toast(d.pid?'Account saved':'Account added: '+an);API.reload()},function(err){busy(b,false);$('#naErr').textContent=errMsg(err)});return}
   if(b.id==='nwPerson'){b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true');return}
   if(b.id==='nwSave'){var nn=$('#nwName').value.trim();if(!nn){need('#nwErr','Give the wallet a name.','#nwName');return}var g=($$('[data-nwg]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwg||'everyday',em=($$('[data-nwe]').filter(function(x){return x.getAttribute('aria-pressed')==='true'})[0]||{}).dataset.nwe||'💰',bal=parseFloat((($('#nwBal')||{}).value||'').replace(/[,₹\s]/g,''))||0;
     var acc={home:($('#nwHome')||{}).value||null,upi:($('#nwUpi')||{}).value||null,cash:($('#nwCash')||{}).value||null};busy(b,true);
@@ -988,7 +1027,7 @@ var _anaI=V.analytics;V.analytics=function(){var h=_anaI(),list=periodEntries('a
 var PL_CFG=CFG.pl;
 /* ---------- Purpose x account: wallets say what money is for, accounts say where it sits ---------- */
 var PLACES=PL_CFG.places;            /* [{id,name,e,kind}] the real accounts, cash and the broker */
-var PLMAP={};function buildPlMap(){for(var k in PLMAP)delete PLMAP[k];PLACES.forEach(function(p){PLMAP[p.id]=p})}buildPlMap();
+var PLMAP={};function buildPlMap(){for(var k in PLMAP)delete PLMAP[k];PLACES.forEach(function(p){PLMAP[p.id]=p});(PL_CFG.closed||[]).forEach(function(p){PLMAP[p.id]=p})}buildPlMap();
 var ASSETS=['Liquid fund','Debt fund','Equity fund','Stocks','Gold'];
 var NEXT={};
 function plName(id){return id==='own'?'Its own account':(PLMAP[id]?PLMAP[id].name:'?')}
@@ -1065,8 +1104,8 @@ var _walsP=V.wallets;V.wallets=function(){if(!S.wview)S.wview='purpose';
 function accountsView(seg){var inv=investedFor();
   var cards=PLACES.map(function(p){var bal=p.id==='kt'?ktBal():placeBal(p.id);
     var parts=p.id==='kt'?Object.keys(inv).filter(function(k){return Math.abs(inv[k])>=1}).map(function(k){var w=k==='?'?{name:'Not tagged yet',c:'#9AA6C4'}:W(k),a=k==='?'?{}:investedByAsset(k),an=Object.keys(a).filter(function(x){return Math.abs(a[x])>=1});return '<div class="part"><span><i style="background:'+w.c+'"></i>'+esc(w.name)+(an.length?'<em>'+esc(an.join(', '))+'</em>':'')+'</span><b>'+inr(inv[k])+'</b></div>'}).join('')
-      :placeParts(p.id).map(function(x){return '<div class="part"><span><i style="background:'+x[0].c+'"></i>'+esc(x[0].name)+'</span><b class="'+(x[1]<0?'out':'')+'">'+inr(x[1])+'</b></div>'}).join('');
-    return '<div class="acct"><div class="atop"><div><b>'+p.e+' '+esc(p.name)+'</b><small>'+esc(p.kind)+'</small></div><button class="link" data-editacct="'+p.id+'" aria-label="Edit '+esc(p.name)+'">Edit</button></div><div class="big '+(bal<0?'out':'')+'">'+inr(bal,true)+'</div>'+(parts||'<p class="sub">Nothing here yet.</p>')+'<button class="btn plain" data-recon="'+p.id+'">Check against '+(p.id==='ca'?'what you count':'statement')+'</button></div>'}).join('');
+      :(S.afv&&S.afv[p.id]==='fund'&&fundLines(p).length?fundParts(p,bal):placeParts(p.id).map(function(x){return '<div class="part"><span><i style="background:'+x[0].c+'"></i>'+esc(x[0].name)+'</span><b class="'+(x[1]<0?'out':'')+'">'+inr(x[1])+'</b></div>'}).join(''));
+    return '<div class="acct"><div class="atop"><div><b>'+p.e+' '+esc(p.name)+'</b><small>'+esc(p.kind)+'</small></div><button class="link" data-editacct="'+p.id+'" aria-label="Edit '+esc(p.name)+'">Edit</button></div><div class="big '+(bal<0?'out':'')+'">'+inr(bal,true)+'</div>'+afvToggle(p)+(parts||'<p class="sub">Nothing here yet.</p>')+'<button class="btn plain" data-recon="'+p.id+'">Check against '+(p.id==='ca'?'what you count':p.akind==='broker'?'holdings':'statement')+'</button></div>'}).join('');
   var own=S.wallets.filter(function(w){return !w.home&&w.id!==INV_ID});
   return '<div class="hrow"><div><h1 class="h pt">Wallets</h1><p class="sub">'+PLACES.length+' accounts · each should match its statement to the paisa</p></div>'+seg+'<button class="btn plain" data-newacct>＋ New account</button></div>'+
   (PLACES.length?'':'<div class="card empty" style="margin-bottom:14px"><b>Add your accounts</b>Your bank accounts, cash and broker. Then tell each pot which account its money sits in, and every account can be checked against its statement.<div style="margin-top:12px"><button class="btn" data-newacct>＋ New account</button></div></div>')+
@@ -1076,18 +1115,57 @@ function accountsView(seg){var inv=investedFor();
 }
 
 /* reconcile one account against its statement */
-function reconSheet(pid,err){var p=PLMAP[pid],app=pid==='kt'?ktBal():placeBal(pid);
-  var opts=pid==='kt'?S.wallets.filter(isPurpose):placeParts(pid).map(function(x){return x[0]});if(!opts.length)opts=S.wallets.filter(isPurpose);
-  var def=pid==='kt'?(Object.keys(investedFor()).filter(function(k){return k!=='?'})[0]||opts[0].id):opts.slice().sort(function(a,b){return Math.abs(b.split[pid]||0)-Math.abs(a.split[pid]||0)})[0].id;
-  var fresh=pid!=='kt'&&!placeParts(pid).length;if(fresh)def='';
+var RC=null;
+function rcLocalParts(pid){var o={};placeParts(pid).forEach(function(x){o[x[0].id]=x[1]});return o}
+function reconSheet(pid,err,keep){var p=PLMAP[pid],kt=pid==='kt',inv=kt||p.akind==='broker';olCss();
+  if(!keep||!RC||RC.pid!==pid)RC={pid:pid,date:TODAY,app:kt?ktBal():placeBal(pid),parts:kt?{}:rcLocalParts(pid),split:false,stmt:'',targets:{},extra:[]};
+  var app=RC.app,have=Object.keys(RC.parts).filter(function(k){return Math.abs(RC.parts[k])>=0.005&&W(k)});
+  var opts=kt?S.wallets.filter(isPurpose):have.map(function(k){return W(k)});if(!opts.length)opts=S.wallets.filter(isPurpose);
+  var def=kt?(Object.keys(investedFor()).filter(function(k){return k!=='?'})[0]||opts[0].id):opts.slice().sort(function(a,b){return Math.abs(RC.parts[b.id]||0)-Math.abs(RC.parts[a.id]||0)})[0].id;
+  var fresh=!kt&&!placeParts(pid).length&&!have.length;if(fresh)def='';
+  var past=RC.date!==TODAY,shows='MBL PFin shows'+(past?' on '+fmtD(RC.date):'');
+  var body;
+  if(RC.split){var rows=have.concat(RC.extra.filter(function(k){return have.indexOf(k)<0})),others=olPots().filter(function(w){return rows.indexOf(w.id)<0});
+    body='<div class="field rcsplit"><span>What each pot should hold here</span><div class="olrows" id="rcRows">'+rows.map(function(k){var w=W(k),cur=RC.parts[k]||0,t=k in RC.targets?RC.targets[k]:(cur?String(cur):'');
+        return '<div class="olrow" data-rcrow="'+k+'"><b>'+w.e+' '+esc(w.name)+'</b><input class="inp rct" inputmode="decimal" placeholder="0" value="'+esc(t)+'" aria-label="'+esc(w.name)+' should hold"><small>The app has '+inr(cur,true)+'</small></div>'}).join('')+'</div>'+
+      (others.length?'<select class="inp" id="rcAddPot" aria-label="Add a pot"><option value="">＋ Add a pot that should have money here</option>'+others.map(function(w){return potOpt(w,'')}).join('')+'</select>':'')+homelessNote()+
+      '<div id="rcSplitSum" style="margin-top:8px"></div></div>'+
+      '<p class="sub">One <b>Balance adjustment</b> for each pot that changes. It changes balances only, isn’t income or spending, and doesn’t show in Insights.</p>'+
+      '<button type="button" class="link" data-rcsplit="0" style="margin-top:6px">Put the whole difference in one pot instead</button>'}
+  else body='<label class="field"><span>'+(inv?'Whose investments is the difference':'Put the difference in')+'</span><select class="inp" id="rcWal">'+(fresh?'<option value="" selected>Pick a pot</option>':'')+opts.map(function(w){return '<option value="'+w.id+'" '+(w.id===def?'selected':'')+'>'+w.e+' '+esc(w.name)+'</option>'}).join('')+'</select></label>'+
+    '<p class="sub">This adds one <b>Balance adjustment</b> entry. It changes the balance only. It isn’t counted as income or spending, and it doesn’t show in Insights.</p>'+
+    (!kt&&olPots().length>1?'<button type="button" class="link" data-rcsplit="1" style="margin-top:6px">Split the difference across pots instead</button>':'');
   openSheet('<div class="sh"><h2 id="shTitle">Check '+esc(p.name)+'</h2><button class="x" data-close aria-label="Close">✕</button></div><div class="sb">'+
-  '<p class="sub" style="margin-bottom:12px">'+(pid==='ca'?'Count the cash and type what you have.':pid==='kt'?'Take the total cost from your broker’s holdings statement.':'Open your bank app and type the closing balance.')+'</p>'+
-  '<label class="field"><span>'+(pid==='ca'?'Cash you counted':pid==='kt'?'Holdings at cost':'Statement balance')+'</span><div class="amt-in'+(err?' bad':'')+'"><span>₹</span><input id="rcIn" inputmode="decimal" placeholder="0" data-rcin="'+pid+'" data-app="'+app+'" data-autofocus></div>'+(err?'<span class="err">'+err+'</span>':'')+'</label>'+
-  '<div class="rgap" id="rcGap"><div class="ln"><span>MBL PFin shows</span><b>'+inr(app,true)+'</b></div><div class="ln"><span>Statement</span><b>—</b></div></div>'+
-  '<label class="field"><span>'+(pid==='kt'?'Whose investments is the difference':'Put the difference in')+'</span><select class="inp" id="rcWal">'+(fresh?'<option value="" selected>Pick a pot</option>':'')+opts.map(function(w){return '<option value="'+w.id+'" '+(w.id===def?'selected':'')+'>'+w.e+' '+esc(w.name)+'</option>'}).join('')+'</select></label>'+
-  '<p class="sub">This adds one <b>Balance adjustment</b> entry. It changes the balance only. It isn’t counted as income or spending, and it doesn’t show in Insights.</p>'+
+  '<p class="sub" style="margin-bottom:12px">'+(pid==='ca'||p.akind==='cash'?'Count the cash and type what you have.':inv?'Open your broker’s holdings report and type the total cost (what you put in), not today’s value.':'Open your bank app and type the closing balance.')+'</p>'+
+  '<div class="two"><label class="field"><span>'+(pid==='ca'||p.akind==='cash'?'Cash you counted':inv?'Holdings at cost':'Statement balance')+'</span><div class="amt-in'+(err?' bad':'')+'"><span>₹</span><input id="rcIn" inputmode="decimal" placeholder="0" data-rcin="'+pid+'" data-app="'+app+'" value="'+esc(RC.stmt)+'" data-autofocus></div>'+(err?'<span class="err">'+err+'</span>':'')+'</label>'+
+  (kt?'':'<label class="field"><span>As on</span><input class="inp" type="date" id="rcDate" data-rcdate="'+pid+'" value="'+RC.date+'" max="'+TODAY+'"></label>')+'</div>'+
+  '<div class="rgap" id="rcGap"><div class="ln"><span>'+shows+'</span><b>'+inr(app,true)+'</b></div><div class="ln"><span>Statement</span><b>—</b></div></div>'+
+  body+
   (fresh?'<div class="rgap" style="margin-top:12px"><p class="sub" style="margin:0 0 8px">Nothing is recorded in this account yet. If this money was already there when you started tracking, set it as the account’s <b>opening balance</b> instead.</p><button type="button" class="btn plain" data-openbal="'+pid+'">Set as opening balance</button></div>':'')+
-  '</div><div class="sf"><button class="btn plain" data-close>Cancel</button><button class="btn" data-radj="'+pid+'">Add balance adjustment</button></div>')}
+  '</div><div class="sf"><button class="btn plain" data-close>Cancel</button>'+(RC.split?'<button class="btn" data-rsplit="'+pid+'">Save pot amounts</button>':'<button class="btn" data-radj="'+pid+'">Add balance adjustment</button>')+'</div>');
+  var i=$('#rcIn');if(i&&RC.stmt)i.dispatchEvent(new Event('input',{bubbles:true}));rcSplitSum();
+  if(err){var se=document.querySelector('#layer .sb span.err'),box=i&&i.closest('.amt-in');if(se)se.textContent=err;if(box)box.classList.add('bad')}}
+function rcKeep(){var i=$('#rcIn');if(i&&RC)RC.stmt=i.value;document.querySelectorAll('[data-rcrow]').forEach(function(r){RC.targets[r.dataset.rcrow]=r.querySelector('.rct').value})}
+function rcSplitSum(){var box=$('#rcSplitSum');if(!box)return;var t=0;document.querySelectorAll('#rcRows .rct').forEach(function(i){var v=olNum(i.value);if(v!==null&&isFinite(v))t+=v});
+  var st=olNum(($('#rcIn')||{}).value),h='<div class="olsum"><span>Pots add up to</span><b>'+inr(Math.round(t*100)/100,true)+'</b></div>';
+  if(st!==null&&isFinite(st)){var g=Math.round((st-t)*100)/100,ok=Math.abs(g)<0.005;h+='<div class="olsum"><span>'+(ok?'Matches the statement':'Statement '+inr(st,true)+', left to place')+'</span><b class="'+(ok?'ok':'bad')+'">'+(ok?'✓':inr(g,true))+'</b></div>'}
+  box.innerHTML=h}
+document.addEventListener('input',function(ev){if(ev.target.closest('#rcRows')||ev.target.id==='rcIn')rcSplitSum()});
+document.addEventListener('change',function(ev){var t=ev.target;
+  if(t.id==='rcDate'&&RC){rcKeep();var pid=RC.pid,d=t.value&&t.value<=TODAY?t.value:TODAY;RC.date=d;
+    if(d===TODAY){RC.app=placeBal(pid);RC.parts=rcLocalParts(pid);reconSheet(pid,null,true);return}
+    t.disabled=true;Promise.resolve(API.balancesAsOf(pid,d)).then(function(r){if(!RC||RC.pid!==pid||RC.date!==d)return;RC.app=Math.round(r.total*100)/100;RC.parts=r.parts;reconSheet(pid,null,true)},function(err){t.disabled=false;toast(errMsg(err))});return}
+  if(t.id==='rcAddPot'&&RC&&t.value){rcKeep();RC.extra.push(t.value);reconSheet(RC.pid,null,true)}});
+document.addEventListener('click',function(ev){var b;
+  if((b=ev.target.closest('[data-rcsplit]'))&&RC){rcKeep();RC.split=b.dataset.rcsplit==='1';reconSheet(RC.pid,null,true);return}
+  if((b=ev.target.closest('[data-rsplit]'))){var pid=b.dataset.rsplit;rcKeep();var v=olNum(RC.stmt);
+    if(v===null||!isFinite(v)){reconSheet(pid,'Type the balance from your statement first.',true);return}
+    var pots=[],bad=null;document.querySelectorAll('[data-rcrow]').forEach(function(r){var t=olNum(r.querySelector('.rct').value);if(t===null)t=0;if(!isFinite(t))bad='Type each pot’s amount as a number.';pots.push({wid:r.dataset.rcrow,target:Math.round(t*100)/100})});
+    if(bad){reconSheet(pid,bad,true);return}
+    var sum=Math.round(pots.reduce(function(a,x){return a+x.target},0)*100)/100;
+    if(Math.abs(sum-v)>=0.005){reconSheet(pid,'The pots add up to '+inr(sum,true)+', but the statement says '+inr(v,true)+'.',true);return}
+    busy(b,true);var nm=PLMAP[pid].name;Promise.resolve(API.splitCheck(pid,RC.date,v,pots)).then(function(n){closeSheet();toast(n?nm+' now matches: '+n+' pot'+(n>1?'s':'')+' adjusted':nm+' already matches. Nothing to adjust.');API.reload()},function(err){busy(b,false);toast(errMsg(err))});return}
+});
 document.addEventListener('input',function(ev){if(!ev.target.matches('[data-rcin]'))return;var app=parseFloat(ev.target.dataset.app),v=parseFloat((ev.target.value||'').replace(/[,₹\s]/g,'')),box=$('#rcGap');if(!box)return;
   if(isNaN(v)){box.className='rgap';box.innerHTML='<div class="ln"><span>MBL PFin shows</span><b>'+inr(app,true)+'</b></div><div class="ln"><span>Statement</span><b>—</b></div>';return}
   var g=Math.round((v-app)*100)/100;box.className='rgap'+(g===0?' ok':'');
@@ -1118,10 +1196,11 @@ var _detP=detailBase;detailBase=function(id,confirm){var e=S.entries.filter(func
   dl.insertAdjacentHTML('beforeend',add)};
 
 /* entry form: account pickers, and For / Type on investments */
-function acctOptions(wid,sel,forInv){var w=W(wid);if(!w.home&&wid!==INV_ID)return '<option value="own">Its own account</option>';
+function acctOptions(wid,sel,forInv){var w=W(wid);if(!w.home&&wid!==INV_ID){if(!isPot(w)||!PLACES.length)return '<option value="own">Its own account</option>';
+    return '<option value="" '+(PLMAP[sel]&&!PLMAP[sel].closed?'':'selected')+'>'+esc(w.name)+' has no account yet: pick one</option>'+PLACES.filter(function(p){return p.id!=='kt'}).map(function(p){return '<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+p.e+' '+esc(p.name)+'</option>'}).join('')}
   return PLACES.filter(function(p){return p.id!=='kt'}).map(function(p){return '<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+p.e+' '+esc(p.name)+'</option>'}).join('')}
 function plInject(){var L=$('#layer');if(!L||!F)return;var fw=$('#fWal');if(!fw||$('#fPl'))return;var t=F.type;
-  if(F._plt!==t&&!F.editing){F.pl=null;F.topl=null}F._plt=t;var wid=fw.value,vv=(t==='v'||t==='r')?'Bank':F.via;if(!F.pl||(W(wid).home&&F.pl==='own')||(!W(wid).home&&F.pl!=='own'))F.pl=defPl(wid,vv);
+  if(F._plt!==t&&!F.editing){F.pl=null;F.topl=null}F._plt=t;var wid=fw.value,vv=(t==='v'||t==='r')?'Bank':F.via;if(!F.pl||(W(wid).home&&F.pl==='own')||(!W(wid).home&&F.pl!=='own'&&!(isPot(W(wid))&&PLMAP[F.pl])))F.pl=defPl(wid,vv);
   var lab=t==='r'?'Into account':t==='v'?'Paid from account':t==='t'?'From account':'Account';
   var html='<label class="field"><span>'+lab+'</span><select class="inp" id="fPl">'+acctOptions(wid,F.pl)+'</select></label>';
   var row=fw.closest('.two')||fw.closest('.field');
@@ -1142,8 +1221,15 @@ document.addEventListener('change',function(ev){if(!F||!$('#layer .sheet'))retur
   if(id==='fPl'||id==='fToPl')intlHint();
   if(id==='fFor'){F.for=ev.target.value;var a=(PL_CFG.wallets[F.for]||{}).asset;if(a&&F.type==='v'){F.asset=a;document.querySelectorAll('[data-asset]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.asset===a)})}forHint()}});
 var _readP=readForm;readForm=function(){_readP();var g=function(id){var el=$('#'+id);return el?el.value:null};F.pl=g('fPl')||F.pl;F.topl=g('fToPl')||F.topl;F.for=g('fFor')||F.for};
+function noHomePick(){var t=F.type;if(t==='v'||t==='r'||F.debt||!PLACES.length)return true;var chk=[[F.wal,'pl']];if(t==='t'&&F.to!==F.wal)chk.push([F.to,'topl']);
+  var todo=[];for(var i=0;i<chk.length;i++){var w=W(chk[i][0]),k=chk[i][1];if(!w||!isPot(w)||w.home)continue;
+    if(!PLMAP[F[k]]||PLMAP[F[k]].closed){toast('Pick which account '+w.name+'’s money is in. It becomes the pot’s main account.');var sel=$(k==='pl'?'#fPl':'#fToPl');if(sel)sel.focus();return false}
+    todo.push([w,F[k]])}
+  todo.forEach(function(x){var w=x[0],pid=x[1];w.home=pid;(PL_CFG.wallets[w.id]=PL_CFG.wallets[w.id]||{}).home=pid;if(w.split){var own=w.split.own||0;delete w.split.own;w.split[pid]=Math.round(((w.split[pid]||0)+own)*100)/100}
+    Promise.resolve(API.setMainAccount(w.id,pid)).then(function(){toast(PLMAP[pid].name+' is now '+w.name+'’s main account.');API.reload()},function(err){toast(errMsg(err))})});
+  return true}
 var _saveP=saveForm;saveForm=function(){
-  readForm();
+  readForm();if(!noHomePick())return;
   if(F.type==='t'&&F.wal===F.to){var a=parseFloat(String(F.amt).replace(/[,₹\s]/g,'')),err={};
     if(!(a>0))err.amt='Enter an amount above ₹0.';if(!F.desc||!F.desc.trim())err.desc='Add a short description so you recognise it later.';
     if(F.pl===F.topl)err.to='Pick a different wallet or account to move money to.';
@@ -1158,11 +1244,11 @@ document.addEventListener('click',function(ev){var b;
   if((b=ev.target.closest('[data-wview]'))){S.wview=b.dataset.wview;render();return}
   if((b=ev.target.closest('[data-asset]'))){F.asset=b.dataset.asset;document.querySelectorAll('[data-asset]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});return}
   if((b=ev.target.closest('[data-recon]'))){reconSheet(b.dataset.recon);return}
-  if((b=ev.target.closest('[data-radj]'))){var pid=b.dataset.radj,inp=$('#rcIn'),v=parseFloat((inp.value||'').replace(/[,₹\s]/g,''));if(isNaN(v)){reconSheet(pid,'Type the balance from your statement first.');return}
-    var app=pid==='kt'?ktBal():placeBal(pid),g=Math.round((v-app)*100)/100,wid=$('#rcWal').value;
-    if(!wid){reconSheet(pid,'Pick the pot this money is for, or set it as the opening balance.');return}
+  if((b=ev.target.closest('[data-radj]'))){var pid=b.dataset.radj,inp=$('#rcIn'),v=parseFloat((inp.value||'').replace(/[,₹\s]/g,''));var asOf=RC&&RC.pid===pid?RC.date:TODAY;if(RC&&RC.pid===pid)rcKeep();if(isNaN(v)){reconSheet(pid,'Type the balance from your statement first.',true);return}
+    var app=pid==='kt'?ktBal():(asOf!==TODAY?RC.app:placeBal(pid)),g=Math.round((v-app)*100)/100,wid=$('#rcWal').value;
+    if(!wid){reconSheet(pid,'Pick the pot this money is for, or set it as the opening balance.',true);return}
     if(g===0){closeSheet();toast(PLMAP[pid].name+' matches the app. Nothing to adjust.');return}
-    var e={type:'a',sg:g>0?1:-1,amt:Math.abs(g),desc:'Balance adjustment',cat:'Balance adjustment',date:TODAY,wal:pid==='kt'?INV_ID:wid,pl:pid==='kt'?'kt':pid,for:pid==='kt'?wid:undefined,via:'Bank',kind:null,note:'Statement '+inr(v,true)+', app '+inr(app,true),labels:[],rec:false,voice:false,id:'n'+Date.now(),scope:'account',stmt:v};
+    var e={type:'a',sg:g>0?1:-1,amt:Math.abs(g),desc:'Balance adjustment',cat:'Balance adjustment',date:asOf,wal:pid==='kt'?INV_ID:wid,pl:pid==='kt'?'kt':pid,for:pid==='kt'?wid:undefined,via:'Bank',kind:null,note:'Statement '+inr(v,true)+', app '+inr(app,true),labels:[],rec:false,voice:false,id:'n'+Date.now(),scope:'account',stmt:v};
     S.entries.push(e);applyBal(e,1);persist(e);closeSheet();render(true);toast(PLMAP[pid].name+' now matches: '+(g>0?'+':'−')+inr(Math.abs(g),true)+' adjustment',function(){undoCreate(e)});return}
 });
 
@@ -1231,6 +1317,16 @@ function fmtD(d){var p=dparts(d);return p.d+' '+MONL[p.m].slice(0,3)+' '+p.y}
 var _accV=accountsView;accountsView=function(seg){return _accV(seg).replace(/<section class="wgrp" style="margin-top:22px"><h2>Loans, money lent and businesses<span>each is its own account<\/span><\/h2><div class="wals">([\s\S]*?)<\/div><\/section>$/,function(m0,inner){
   var cards=inner.match(/<button class="wal"[\s\S]*?<\/button>/g)||[];cards=cards.filter(function(c){var id=(c.match(/data-wal="(w\d+|n\d+)"/)||[])[1];return id&&W(id).g==='biz'});var unp=S.wallets.filter(function(w){return isPot(w)&&!w.home&&w.g!=='biz'});
   return (cards.length?'<section class="wgrp" style="margin-top:22px"><h2>Businesses<span>each is its own account</span></h2><div class="wals">'+cards.join('')+'</div></section>':'')+(unp.length?'<section class="wgrp" style="margin-top:22px"><h2>Not placed in an account yet<span>open the pot and pick its main account</span></h2><div class="wals">'+unp.map(function(w){return '<button class="wal" style="border-left-color:'+w.c+'" data-wal="'+w.id+'"><small><span>'+w.e+' '+esc(w.name)+'</span><span>No account</span></small><b class="'+(w.bal<0?'out':'')+'">'+inr(w.bal)+'</b></button>'}).join('')+'</div></section>':'')})};
+
+/* closed accounts: out of every list, kept for history, can be reopened */
+var _accV2=accountsView;accountsView=function(seg){var h=_accV2(seg),cl=PL_CFG.closed||[];if(!cl.length)return h;
+  return h+'<section class="wgrp" style="margin-top:22px"><h2>Closed accounts<span>kept for your history</span></h2><div class="wals">'+cl.map(function(p){return '<div class="wal" style="border-left-color:#9AA6C4;cursor:default"><small><span>'+p.e+' '+esc(p.name)+'</span><span>Closed</span></small><button class="link" data-reopenacct="'+p.id+'" style="margin-top:6px;align-self:flex-start">Reopen</button></div>'}).join('')+'</div></section>'};
+function fundLines(p){return (p.openings||[]).filter(function(l){return l.holding})}
+function afvToggle(p){if(p.akind!=='broker'||!fundLines(p).length)return '';olCss();var f=!!(S.afv&&S.afv[p.id]==='fund');
+  return '<div class="afv" role="group" aria-label="Show this account"><button type="button" data-afv="'+p.id+':pot" aria-pressed="'+!f+'">By pot</button><button type="button" data-afv="'+p.id+':fund" aria-pressed="'+f+'">By fund</button></div>'}
+function fundParts(p,bal){var g={},order=[];(p.openings||[]).forEach(function(l){var k=(l.holding||'').toLowerCase();if(!(k in g)){g[k]={name:l.holding||'No fund named',amt:0,by:[]};order.push(k)}g[k].amt+=l.amt;var w=l.wid?W(l.wid):null;g[k].by.push((w&&w.name?w.name:'?')+' '+inr(l.amt))});
+  var sum=0,h=order.map(function(k){var x=g[k];sum+=x.amt;return '<div class="part"><span><i style="background:var(--ink)"></i>'+esc(x.name)+'<em>'+esc(x.by.join(' · '))+'</em></span><b>'+inr(Math.round(x.amt*100)/100)+'</b></div>'}).join('');
+  var rest=Math.round((bal-sum)*100)/100;if(Math.abs(rest)>=1)h+='<div class="part"><span><i style="background:#9AA6C4"></i>Added or taken out since the opening<em>not split by fund</em></span><b class="'+(rest<0?'out':'')+'">'+inr(rest)+'</b></div>';return h}
 
 /* wallet page for a loan or a person: what's owed, and a statement check */
 var _walQ=V.wallet;V.wallet=function(){var w=W(S.wid),h=_walQ();if(!isDebt(w))return h;var sd=sideOf(w);
